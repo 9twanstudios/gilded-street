@@ -152,7 +152,7 @@ export function StoreNavbar() {
       <AnimatePresence initial={false}>
         {mobileOpen && (
           <motion.div
-            initial={{ height: 0, opacity: 1 }}
+            initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             className="border-t border-border lg:hidden"
