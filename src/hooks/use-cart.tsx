@@ -8,7 +8,7 @@ interface CartContextType {
   items: CartItem[];
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
-  addItem: (product: Product, size: string) => void;
+  addItem: (product: Product, size: string, options?: { openCart?: boolean }) => void;
   removeItem: (productId: string, size: string) => void;
   updateQuantity: (productId: string, size: string, quantity: number) => void;
   clearCart: () => void;
@@ -18,10 +18,45 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
+const CART_STORAGE_KEY = "91fitz_cart_v1";
+
+function readStoredCart(): CartItem[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((entry): entry is CartItem => {
+      const item = entry as any;
+      return !!item
+        && typeof item.quantity === "number"
+        && Number.isFinite(item.quantity)
+        && item.quantity > 0
+        && typeof item.size === "string"
+        && !!item.product
+        && typeof item.product.id === "string"
+        && typeof item.product.name === "string"
+        && typeof item.product.price === "number";
+    });
+  } catch {
+    return [];
+  }
+}
+
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [items, setItems] = useState<CartItem[]>([]);
+  const [items, setItems] = useState<CartItem[]>(readStoredCart);
   const [isOpen, setIsOpen] = useState(false);
   const { user } = useAuth();
+
+  // Keep a local copy so guest carts survive refreshes and sign-in handoff.
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+    } catch {
+      // Storage may be unavailable in private browsing; the in-memory cart still works.
+    }
+  }, [items]);
 
   // Sync cart to DB when user is logged in
   const syncToDb = useCallback(async (updatedItems: CartItem[]) => {
@@ -55,6 +90,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           .map((item: any) => ({
             product: {
               id: item.products.id,
+              slug: item.products.slug ?? undefined,
               name: item.products.name,
               price: item.products.price,
               originalPrice: item.products.original_price ?? undefined,
@@ -70,10 +106,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }));
 
         setItems((prev) => {
-          // Merge: DB items + any local items not in DB
+          // Merge guest and account carts without duplicating the same line on refresh.
           const merged = [...loaded];
           prev.forEach((localItem) => {
-            if (!merged.find((m) => m.product.id === localItem.product.id && m.size === localItem.size)) {
+            const existing = merged.find((m) => m.product.id === localItem.product.id && m.size === localItem.size);
+            if (existing) {
+              existing.quantity = Math.max(existing.quantity, localItem.quantity);
+            } else {
               merged.push(localItem);
             }
           });
@@ -89,7 +128,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     loadCart();
   }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const addItem = useCallback((product: Product, size: string) => {
+  const addItem = useCallback((product: Product, size: string, options?: { openCart?: boolean }) => {
     setItems((prev) => {
       const existing = prev.find((i) => i.product.id === product.id && i.size === size);
       let updated: CartItem[];
@@ -106,8 +145,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return updated;
     });
     track.addToCart(product.id, size, product.price);
-    setIsOpen(true);
-  }, [syncToDb]);
+    setIsOpen(options?.openCart ?? true);
+  }, [syncToDb, options?.openCart]);
 
   const removeItem = useCallback((productId: string, size: string) => {
     setItems((prev) => {
