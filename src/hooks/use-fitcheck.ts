@@ -107,6 +107,7 @@ export function useToggleLike() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["look-likes"] });
       qc.invalidateQueries({ queryKey: ["looks"] });
+      qc.invalidateQueries({ queryKey: ["look"] });
     },
   });
 }
