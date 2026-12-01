@@ -26,7 +26,7 @@ export default function HomePage() {
       const live = new Date(drop.drop_date).getTime() <= now;
       out.push({
         id: `drop-${drop.id}`,
-        kicker: live ? "新着 // Drop Live" : "予告 // Upcoming Drop",
+        kicker: live ? "DROP LIVE" : "COMING SOON",
         title: drop.title,
         subtitle: drop.description,
         image: drop.cover_image,
@@ -37,18 +37,18 @@ export default function HomePage() {
     if (creator) {
       const cp = list.find((p) => p.creator_id === creator.user_id);
       // Storefront routes are keyed by the creator's user id (products.creator_id).
-      out.push({ id: `creator-${creator.id}`, kicker: "職人 // Featured Creator", title: creator.brand_name, subtitle: creator.bio, image: cp?.image ?? creator.logo_url, cta: { label: "Visit Store", to: `/creator/${creator.user_id}` } });
+      out.push({ id: `creator-${creator.id}`, kicker: "CREATOR SPOTLIGHT", title: creator.brand_name, subtitle: creator.bio, image: cp?.image ?? creator.logo_url, cta: { label: "Visit Store", to: `/creator/${creator.user_id}` } });
     }
-    out.push({ id: "fitcheck", kicker: "着こなし // FitCheck", title: "See it styled", subtitle: "Real fits from Nairobi creators — tap any look to shop it.", image: list[0]?.image ?? null, cta: { label: "Open FitCheck", to: "/fitcheck" } });
+    out.push({ id: "fitcheck", kicker: "FITCHECK COMMUNITY", title: "See it styled", subtitle: "Real fits from Nairobi creators — tap any look to shop it.", image: list[0]?.image ?? null, cta: { label: "Open FitCheck", to: "/fitcheck" } });
     // Editorial cap: max 5 slides — fill the rest with the newest products.
     const weekAgo = now - 7 * 864e5;
     for (const p of list.slice(0, Math.max(0, 5 - out.length))) {
       const badge = p.badge?.toLowerCase();
       const kicker = badge && ["hot", "limited"].includes(badge)
-        ? "熱狂 // Trending"
+        ? "TRENDING PIECE"
         : new Date(p.created_at).getTime() >= weekAgo
-          ? "新作 // New Arrival"
-          : p.creator_id ? "協力 // Collab" : "91 // Original";
+          ? "NEW ARRIVAL"
+          : p.creator_id ? "CREATOR COLLAB" : "91 ORIGINAL";
       out.push({ id: `p-${p.id}`, kicker, title: p.name, subtitle: p.description, image: p.image, price: p.price, cta: { label: "Cop Now", to: `/products/${p.slug}` } });
     }
     return out;
@@ -95,7 +95,7 @@ export default function HomePage() {
               <div className="container flex flex-col md:flex-row md:items-end md:justify-between gap-4">
                 <div>
                   <p className="text-neon font-display font-bold uppercase tracking-[0.3em] text-xs mb-1">
-                    {live ? "限定 // Live Drop" : "予告 // Dropping Soon"}
+                    {live ? "LIMITED DROP" : "DROPPING SOON"}
                   </p>
                   <h2 className="font-heading text-4xl md:text-5xl text-gold-gradient">{drop.title}</h2>
                   {drop.description && <p className="text-muted-foreground text-sm max-w-xl mt-1">{drop.description}</p>}
