@@ -27,6 +27,12 @@ async function main() {
         const { data } = await q;
         (data || []).forEach((r: any) => r.slug && urls.add(`${ORIGIN}${t.prefix}${r.slug}`));
       }
+
+      const { data: publicFits } = await sb.from("fits")
+        .select("id")
+        .eq("visibility", "public")
+        .not("cover_image", "is", null);
+      (publicFits || []).forEach((fit: any) => urls.add(ORIGIN + "/fitcheck/" + fit.id));
     } catch (e) { console.warn("[sitemap] supabase fetch failed:", (e as any).message); }
   }
 
