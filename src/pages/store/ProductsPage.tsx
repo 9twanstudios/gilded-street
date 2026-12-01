@@ -30,7 +30,7 @@ export default function ProductsPage() {
   const { data: products, isLoading, isError, refetch } = useProducts();
   const { data: drops } = useDrops();
   const { data: dbCategories } = useCategories();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState(searchParams.get("q") ?? "");
   const [category, setCategory] = useState("All");
   const [selectedDrop, setSelectedDrop] = useState("All");
@@ -45,11 +45,25 @@ export default function ProductsPage() {
 
   const badgeFilter = searchParams.get("badge");
 
-  // Sync URL search param
+  // Restore search when a shared shop URL is opened or browser history changes.
   useEffect(() => {
-    const q = searchParams.get("q");
-    if (q) setSearch(q);
+    const next = searchParams.get("q") ?? "";
+    setSearch((current) => current === next ? current : next);
   }, [searchParams]);
+
+  // Keep the URL in step with the search field without adding a history entry per keystroke.
+  useEffect(() => {
+    const query = search.trim();
+    const current = searchParams.get("q") ?? "";
+    if (query === current) return;
+    const timeout = window.setTimeout(() => {
+      const nextParams = new URLSearchParams(searchParams);
+      if (query) nextParams.set("q", query);
+      else nextParams.delete("q");
+      setSearchParams(nextParams, { replace: true });
+    }, 220);
+    return () => window.clearTimeout(timeout);
+  }, [search, searchParams, setSearchParams]);
 
   // Canonical categories come from the database; only show ones that have stock listed.
   const categories = useMemo(() => {
@@ -83,7 +97,7 @@ export default function ProductsPage() {
     if (stockFilter === "in-stock") result = result.filter((p) => p.in_stock);
     else if (stockFilter === "out-of-stock") result = result.filter((p) => !p.in_stock);
     const range = PRICE_RANGES[priceRange];
-    if (range && range.max !== Infinity) result = result.filter((p) => p.price >= range.min && p.price <= range.max);
+    if (range) result = result.filter((p) => p.price >= range.min && (range.max === Infinity || p.price < range.max));
     else if (range && range.min > 0) result = result.filter((p) => p.price >= range.min);
     if (selectedSizes.length > 0) result = result.filter((p) => selectedSizes.some((s) => p.sizes.includes(s)));
     result = [...result].sort((a, b) => {
@@ -98,7 +112,7 @@ export default function ProductsPage() {
   }, [products, drops, search, category, selectedDrop, stockFilter, priceRange, selectedSizes, sort, badgeFilter, source]);
 
   // Reset visible count when filters change
-  useEffect(() => { setVisibleCount(PAGE_SIZE); }, [search, category, selectedDrop, stockFilter, priceRange, selectedSizes, sort, badgeFilter]);
+  useEffect(() => { setVisibleCount(PAGE_SIZE); }, [search, category, selectedDrop, stockFilter, priceRange, selectedSizes, sort, badgeFilter, source]);
 
   // Infinite scroll
   const loadMore = useCallback(() => {
@@ -114,8 +128,30 @@ export default function ProductsPage() {
   }, [loadMore]);
 
   const toggleSize = (size: string) => setSelectedSizes((prev) => prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]);
-  const activeFilterCount = [category !== "All" ? 1 : 0, selectedDrop !== "All" ? 1 : 0, stockFilter !== "all" ? 1 : 0, priceRange !== 0 ? 1 : 0, selectedSizes.length > 0 ? 1 : 0].reduce((a, b) => a + b, 0);
-  const clearAllFilters = () => { setSearch(""); setCategory("All"); setSelectedDrop("All"); setStockFilter("all"); setPriceRange(0); setSelectedSizes([]); setSort("newest"); };
+  const activeFilterCount = [
+    category !== "All" ? 1 : 0,
+    selectedDrop !== "All" ? 1 : 0,
+    stockFilter !== "all" ? 1 : 0,
+    priceRange !== 0 ? 1 : 0,
+    selectedSizes.length > 0 ? 1 : 0,
+    source !== "all" ? 1 : 0,
+    badgeFilter ? 1 : 0,
+  ].reduce((a, b) => a + b, 0);
+
+  const clearAllFilters = () => {
+    setSearch("");
+    setCategory("All");
+    setSelectedDrop("All");
+    setSource("all");
+    setStockFilter("all");
+    setPriceRange(0);
+    setSelectedSizes([]);
+    setSort("newest");
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("q");
+    nextParams.delete("badge");
+    setSearchParams(nextParams, { replace: true });
+  };
 
   if (isLoading) {
     return <div className="container py-8"><div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mt-20" /></div>;
