@@ -1,6 +1,6 @@
 interface BrandLogoProps {
-  variant?: "wordmark" | "mark";
-  tone?: "gold" | "white";
+  variant?: "wordmark" | "mark" | "stacked";
+  tone?: "gold" | "white" | "black";
   className?: string;
   alt?: string;
 }
@@ -11,7 +11,7 @@ export function BrandLogo({
   className = "",
   alt,
 }: BrandLogoProps) {
-  const suffix = tone === "white" ? "-white" : "";
+  const suffix = tone === "gold" ? "" : `-${tone}`;
   const src = `/brand/91fitz-${variant}${suffix}.svg`;
 
   return (
