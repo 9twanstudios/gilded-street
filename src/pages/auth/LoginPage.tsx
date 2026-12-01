@@ -79,7 +79,7 @@ export default function LoginPage() {
             <Link to="/forgot-password" className="text-muted-foreground hover:text-primary transition-colors">
               Forgot password?
             </Link>
-            <Link to="/signup" className="text-primary hover:underline">
+            <Link to={`/auth/sign-up?next=${encodeURIComponent(nextPath)}`} className="text-primary hover:underline">
               Create account
             </Link>
           </div>
