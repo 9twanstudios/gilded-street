@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 132" fill="none" role="img" aria-labelledby="title">
+  <title id="title">91FITZ — The Gilded Streets</title>
+  <g fill="#080808" fill-rule="evenodd" transform="translate(4 5)">
+    <path d="M17 5h49l20 20v34c0 29-17 48-45 56H9V91h30c12 0 20-5 23-15H17C7 76 2 70 2 60V22C2 12 8 5 17 5Zm10 22v25h35V27H27Z"/>
+    <path d="M116 25 142 5h28l16 18v92h-28V45l-16 14-20-20 14-14Z"/>
+  </g>
+  <path d="m88 79 12-12 12 12-12 12" fill="#F4F0E6"/>
+  <g transform="translate(220 35)" fill="#080808">
+    <path d="M0 0h31v9H10v9h18v9H10v18H0V0Z"/>
+    <path d="M40 0h10v45H40z"/>
+    <path d="M61 0h35v9H83v36H73V9H61z"/>
+    <path d="M106 0h37v9l-25 27h25v9h-39v-9l25-27h-23z"/>
+  </g>
+  <text x="222" y="111" fill="#080808" font-family="Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="4.2">THE GILDED STREETS</text>
+</svg>
