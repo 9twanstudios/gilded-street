@@ -5,8 +5,6 @@ import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { StudioActionSheet } from "@/components/store/StudioActionSheet";
 
-type Tab = "home" | "fitcheck" | "saved" | "profile";
-
 function NavLink({ icon: Icon, label, to, active, badge }: { icon: LucideIcon; label: string; to: string; active: boolean; badge?: number }) {
   return (
     <Link
@@ -31,7 +29,7 @@ export function MobileBottomNav() {
   const { user } = useAuth();
   const [studioOpen, setStudioOpen] = useState(false);
 
-  const onAccount = location.pathname === "/account";
+  const onAccount = location.pathname === "/account" || location.pathname.startsWith("/account/");
   const onShop = location.pathname === "/shop" || location.pathname.startsWith("/products/") || location.pathname.startsWith("/drops/");
   const onFitcheck = location.pathname.startsWith("/fitcheck") || location.pathname.startsWith("/fits");
   const profileTo = user ? "/account" : "/auth/sign-in?next=/account";
