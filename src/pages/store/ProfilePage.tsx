@@ -9,7 +9,7 @@ import { Package, Heart, LogOut, Wallet, User as UserIcon, Edit3, Share2, Shield
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ProductCard } from "@/components/store/ProductCard";
 import { SocialLinks, SocialHandles } from "@/components/profile/SocialLinks";
 import { ImageUpload } from "@/components/profile/ImageUpload";
@@ -23,15 +23,34 @@ import { useLooks } from "@/hooks/use-fitcheck";
 import { Camera, Plus } from "lucide-react";
 
 type Tab = "looks" | "overview" | "edit" | "orders" | "wishlist" | "wallet" | "referrals" | "qr" | "security";
+const ALLOWED_PROFILE_TABS: Tab[] = ["looks", "overview", "edit", "orders", "wishlist", "referrals", "qr", "security", "wallet"];
 
 export default function ProfilePage() {
-  const { user, signOut, isCreator } = useAuth();
+  const { user, signOut, isCreator, loading: authLoading } = useAuth();
   const { data: profile } = useProfile();
   const update = useUpdateProfile();
   const { data: orders } = useMyOrders(user?.id);
   const { data: wishlistItems } = useWishlist();
   const { data: ledger } = useLedger(user?.id);
-  const [tab, setTab] = useState<Tab>("looks");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const initialTab = ALLOWED_PROFILE_TABS.includes(requestedTab as Tab) && (requestedTab !== "wallet" || isCreator)
+    ? requestedTab as Tab
+    : "looks";
+  const [tab, setTab] = useState<Tab>(initialTab);
+
+  useEffect(() => {
+    if (authLoading) return;
+    const requested = searchParams.get("tab");
+    const valid = ALLOWED_PROFILE_TABS.includes(requested as Tab) && (requested !== "wallet" || isCreator);
+    const next: Tab = valid ? requested as Tab : "looks";
+    setTab((current) => current === next ? current : next);
+    if (requested && !valid) {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete("tab");
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams, isCreator, authLoading]);
   const { data: myLooks } = useLooks(user?.id);
   const bigUps = (myLooks ?? []).reduce((s, l) => s + (l.likes_count ?? 0), 0);
 
@@ -61,6 +80,14 @@ export default function ProfilePage() {
       setCoverUrl(profile.cover_url);
     }
   }, [profile]);
+
+  if (authLoading) {
+    return (
+      <div className="container flex min-h-[50vh] items-center justify-center">
+        <div className="h-7 w-7 animate-spin rounded-full border-2 border-primary border-t-transparent" role="status" aria-label="Loading account" />
+      </div>
+    );
+  }
 
   if (!user) {
     return (
@@ -99,6 +126,9 @@ export default function ProfilePage() {
       social: social as any, interests, style_tags: styleTags, avatar_url: avatarUrl, cover_url: coverUrl,
     });
     setTab("overview");
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("tab", "overview");
+    setSearchParams(nextParams, { replace: true });
   }
 
   async function resetPassword() {
@@ -152,7 +182,13 @@ export default function ProfilePage() {
       {/* Tabs */}
       <div className="flex gap-1 overflow-x-auto border-b border-border mb-6">
         {tabs.map((t) => (
-          <button key={t.key} onClick={() => setTab(t.key)} className={`flex items-center gap-2 px-4 py-2.5 text-xs font-display font-bold uppercase tracking-wider whitespace-nowrap transition-all border-b-2 ${tab === t.key ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+          <button key={t.key} onClick={() => {
+            setTab(t.key);
+            const nextParams = new URLSearchParams(searchParams);
+            if (t.key === "looks") nextParams.delete("tab");
+            else nextParams.set("tab", t.key);
+            setSearchParams(nextParams, { replace: true });
+          }} className={`flex items-center gap-2 px-4 py-2.5 text-xs font-display font-bold uppercase tracking-wider whitespace-nowrap transition-all border-b-2 ${tab === t.key ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             <t.icon className="h-4 w-4" /> {t.label}
           </button>
         ))}
@@ -169,7 +205,7 @@ export default function ProfilePage() {
           {myLooks && myLooks.length > 0 ? (
             <div className="grid grid-cols-3 gap-1.5 md:gap-3">
               {myLooks.map((l) => (
-                <Link key={l.id} to="/fitcheck" className="relative aspect-[9/16] overflow-hidden rounded-md border border-border bg-card">
+                <Link key={l.id} to={`/fitcheck/${l.id}`} className="relative aspect-[9/16] overflow-hidden rounded-md border border-border bg-card">
                   <img src={l.cover_image ?? ""} alt={l.caption ?? l.name} loading="lazy" className="h-full w-full object-cover" />
                   <span className="absolute bottom-1 left-1 flex items-center gap-1 rounded bg-background/80 px-1.5 py-0.5 text-[10px] font-bold text-foreground">
                     <Heart className="h-3 w-3 text-primary" aria-hidden /> {l.likes_count}

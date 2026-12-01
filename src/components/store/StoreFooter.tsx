@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { ExternalLink } from "lucide-react";
 import { NewsletterSignup } from "./NewsletterSignup";
 import { SocialLinks } from "@/components/profile/SocialLinks";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 
 const ecosystemLinks = [
   { name: "91 Stay Woke", url: "https://91staywoke.vercel.app" },
@@ -20,7 +21,7 @@ export function StoreFooter() {
 
         <div className="grid grid-cols-1 md:grid-cols-5 gap-8">
           <div>
-            <span className="font-heading text-3xl text-gold-gradient">91FITZ</span>
+            <BrandLogo className="h-10 w-auto" />
             <p className="text-muted-foreground text-sm mt-2">Premium urban streetwear. Built in Kenya, worn worldwide.</p>
           </div>
           <div>
@@ -36,7 +37,7 @@ export function StoreFooter() {
             <div className="flex flex-col gap-2">
               <Link to="/account" className="text-muted-foreground hover:text-primary transition-colors text-sm">My Fitz</Link>
               <Link to="/track-order" className="text-muted-foreground hover:text-primary transition-colors text-sm">Track Order</Link>
-              <Link to="/checkout" className="text-muted-foreground hover:text-primary transition-colors text-sm">Cart & Checkout</Link>
+              <Link to="/cart" className="text-muted-foreground hover:text-primary transition-colors text-sm">Cart</Link>
             </div>
           </div>
           <div>

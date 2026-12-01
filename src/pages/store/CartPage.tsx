@@ -38,7 +38,7 @@ export default function CartPage() {
               >
                 <img src={item.product.image} alt={item.product.name} className="w-20 h-20 rounded object-cover bg-surface" />
                 <div className="flex-1 min-w-0">
-                  <Link to={`/products/${item.product.id}`} className="font-display font-bold text-foreground hover:text-primary transition-colors text-sm truncate block">
+                  <Link to={`/products/${item.product.slug ?? item.product.id}`} className="font-display font-bold text-foreground hover:text-primary transition-colors text-sm truncate block">
                     {item.product.name}
                   </Link>
                   <p className="text-xs text-muted-foreground mt-0.5">Size: {item.size}</p>

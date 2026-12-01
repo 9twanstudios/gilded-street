@@ -8,9 +8,9 @@ import { resolve } from "node:path";
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || "";
 const SUPABASE_KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
-const ORIGIN = process.env.SITE_ORIGIN || "https://91fitz.com";
+const ORIGIN = (process.env.SITE_ORIGIN || "https://9twanfitz.vercel.app").replace(/\/$/, "");
 
-const STATIC = ["/", "/shop", "/drops", "/journal", "/login", "/signup"];
+const STATIC = ["/", "/shop", "/about", "/contact", "/shipping", "/returns", "/privacy", "/terms", "/faq", "/sizing", "/track-order", "/creators", "/fitcheck"];
 
 async function main() {
   const urls = new Set<string>(STATIC.map((p) => `${ORIGIN}${p}`));
@@ -20,7 +20,6 @@ async function main() {
       const tables = [
         { name: "products", prefix: "/products/", filter: { status: "approved" } },
         { name: "drops", prefix: "/drops/", filter: { active: true } },
-        { name: "blog_posts", prefix: "/journal/", filter: { published: true } },
       ];
       for (const t of tables) {
         let q = sb.from(t.name as any).select("slug");
@@ -28,6 +27,12 @@ async function main() {
         const { data } = await q;
         (data || []).forEach((r: any) => r.slug && urls.add(`${ORIGIN}${t.prefix}${r.slug}`));
       }
+
+      const { data: publicFits } = await sb.from("fits")
+        .select("id")
+        .eq("visibility", "public")
+        .not("cover_image", "is", null);
+      (publicFits || []).forEach((fit: any) => urls.add(ORIGIN + "/fitcheck/" + fit.id));
     } catch (e) { console.warn("[sitemap] supabase fetch failed:", (e as any).message); }
   }
 

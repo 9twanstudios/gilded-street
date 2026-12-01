@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
 import { useProfile, useUpdateProfile, useCompleteOnboarding } from "@/hooks/use-profile";
 import { Button } from "@/components/ui/button";
@@ -35,7 +35,7 @@ export default function OnboardingPage() {
     }
   }, [profile]);
 
-  if (!loading && !user) { navigate("/auth/sign-in?next=/onboarding/welcome"); return null; }
+  if (!loading && !user) return <Navigate to="/auth/sign-in?next=%2Fonboarding%2Fwelcome" replace />;
 
   async function save() {
     await update.mutateAsync({ display_name: displayName, bio, location_city: city, interests, phone, avatar_url: avatarUrl });

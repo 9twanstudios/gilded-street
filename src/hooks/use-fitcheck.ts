@@ -39,6 +39,24 @@ export function useLooks(userId?: string) {
 }
 
 /** Map of user_id → creator brand name, used to badge creator posts in the feed. */
+/** Fetch one public FitCheck for its permanent shareable route. */
+export function useLookById(id?: string) {
+  return useQuery({
+    queryKey: ["look", id],
+    enabled: !!id,
+    queryFn: async () => {
+      const { data, error } = await db.from("fits")
+        .select("id,user_id,name,caption,cover_image,media_type,estate,vibe,product_ids,likes_count,featured,created_at")
+        .eq("id", id!)
+        .eq("visibility", "public")
+        .not("cover_image", "is", null)
+        .maybeSingle();
+      if (error) throw error;
+      return data as Look | null;
+    },
+  });
+}
+
 export function useCreatorPosters() {
   return useQuery({
     queryKey: ["creator-posters"],
@@ -89,6 +107,7 @@ export function useToggleLike() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["look-likes"] });
       qc.invalidateQueries({ queryKey: ["looks"] });
+      qc.invalidateQueries({ queryKey: ["look"] });
     },
   });
 }

@@ -1,17 +1,24 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { LogIn } from "lucide-react";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedNext = searchParams.get("next");
+  // Only allow same-origin app paths; reject protocol-relative and auth-loop redirects.
+  const nextPath = requestedNext?.startsWith("/") && !requestedNext.startsWith("//") && requestedNext !== "/auth/sign-in"
+    ? requestedNext
+    : "/";
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,7 +29,7 @@ export default function LoginPage() {
       toast.error(error.message);
     } else {
       toast.success("Welcome back!");
-      navigate("/");
+      navigate(nextPath, { replace: true });
     }
   };
 
@@ -30,9 +37,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-background flex items-center justify-center px-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <Link to="/">
-            <h1 className="font-heading text-5xl text-gold-gradient tracking-wider">91FITZ<span className="sr-only"> — Sign in</span></h1>
-          </Link>
+          <Link to="/" className="inline-block"><BrandLogo className="mx-auto h-14 w-auto" /></Link>
           <p className="text-muted-foreground mt-2 font-display uppercase tracking-wider text-sm">Sign in to your account</p>
         </div>
 
@@ -73,7 +78,7 @@ export default function LoginPage() {
             <Link to="/forgot-password" className="text-muted-foreground hover:text-primary transition-colors">
               Forgot password?
             </Link>
-            <Link to="/signup" className="text-primary hover:underline">
+            <Link to={`/auth/sign-up?next=${encodeURIComponent(nextPath)}`} className="text-primary hover:underline">
               Create account
             </Link>
           </div>

@@ -1,4 +1,4 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { useProductBySlug, useProduct, useProducts, formatPrice } from "@/hooks/use-products";
 import { useDrops } from "@/hooks/use-drops";
 import { useCart } from "@/hooks/use-cart";
@@ -28,6 +28,7 @@ export default function ProductDetailPage() {
   const { data: allProducts } = useProducts();
   const { data: drops } = useDrops();
   const { addItem } = useCart();
+  const navigate = useNavigate();
   const [selectedSize, setSelectedSize] = useState("");
   const [added, setAdded] = useState(false);
 
@@ -60,11 +61,12 @@ export default function ProductDetailPage() {
     ? (allProducts?.filter((p) => p.id !== product.id && productDrop.product_ids.includes(p.id)).slice(0, 12) ?? [])
     : [];
 
-  const handleAddToCart = () => {
-    if (!selectedSize) return;
+  const addSelectedItem = (openCart = true) => {
+    if (!selectedSize || !product) return false;
     addItem(
       {
         id: product.id,
+        slug: product.slug,
         name: product.name,
         price: product.price,
         originalPrice: product.original_price ?? undefined,
@@ -75,11 +77,18 @@ export default function ProductDetailPage() {
         sizes: product.sizes,
         inStock: product.in_stock,
       },
-      selectedSize
+      selectedSize,
+      { openCart }
     );
     confetti({ particleCount: 80, spread: 60, origin: { y: 0.7 }, colors: ["#FFD700", "#00E676", "#FFFFFF"] });
     setAdded(true);
     setTimeout(() => setAdded(false), 1200);
+    return true;
+  };
+
+  const handleAddToCart = () => { addSelectedItem(); };
+  const handleBuyNow = () => {
+    if (addSelectedItem(false)) navigate("/checkout");
   };
 
   const jsonLd = {
@@ -203,10 +212,10 @@ export default function ProductDetailPage() {
                     size="lg"
                     variant="outline"
                     disabled={!selectedSize}
+                    onClick={handleBuyNow}
                     className="flex-1 border-primary text-primary font-display font-bold uppercase tracking-wider hover:bg-primary hover:text-primary-foreground transition-all duration-300"
-                    asChild
                   >
-                    <Link to="/checkout">Buy Now</Link>
+                    Buy Now
                   </Button>
                 </div>
                 {selectedSize && (

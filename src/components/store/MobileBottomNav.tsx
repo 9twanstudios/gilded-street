@@ -1,12 +1,9 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Heart, Home, Plus, Shirt, User } from "lucide-react";
+import { Home, Plus, Shirt, User, ShoppingBag } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
-import { useWishlist } from "@/hooks/use-wishlist";
 import { StudioActionSheet } from "@/components/store/StudioActionSheet";
-
-type Tab = "home" | "fitcheck" | "saved" | "profile";
 
 function NavLink({ icon: Icon, label, to, active, badge }: { icon: LucideIcon; label: string; to: string; active: boolean; badge?: number }) {
   return (
@@ -26,26 +23,25 @@ function NavLink({ icon: Icon, label, to, active, badge }: { icon: LucideIcon; l
   );
 }
 
-/** Sanaa1-style 5-action tab bar: Home · FitCheck · Studio(+) · Saved · My Fitz. */
+/** Sanaa1-style 5-action tab bar: Home · Shop · Studio(+) · FitCheck · My Fitz. */
 export function MobileBottomNav() {
   const location = useLocation();
   const { user } = useAuth();
-  const { data: wishlist } = useWishlist();
   const [studioOpen, setStudioOpen] = useState(false);
 
-  const onAccount = location.pathname === "/account";
-  const onSaved = onAccount && location.search.includes("tab=wishlist");
+  const onAccount = location.pathname === "/account" || location.pathname.startsWith("/account/");
+  const onShop = location.pathname === "/shop" || location.pathname.startsWith("/products/") || location.pathname.startsWith("/drops/");
   const onFitcheck = location.pathname.startsWith("/fitcheck") || location.pathname.startsWith("/fits");
-  const savedCount = wishlist?.length ?? 0;
-  const savedTo = user ? "/account?tab=wishlist" : "/auth/sign-in?next=/account?tab=wishlist";
   const profileTo = user ? "/account" : "/auth/sign-in?next=/account";
+
+  if (location.pathname === "/checkout") return null;
 
   return (
     <>
       <nav aria-label="Primary mobile" className="md:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur safe-area-bottom">
         <div className="flex h-16 items-stretch px-2">
           <NavLink icon={Home} label="Home" to="/" active={location.pathname === "/"} />
-          <NavLink icon={Shirt} label="FitCheck" to="/fitcheck" active={onFitcheck} />
+          <NavLink icon={ShoppingBag} label="Shop" to="/shop" active={onShop} />
           <button
             type="button"
             aria-label="Open Studio"
@@ -58,8 +54,8 @@ export function MobileBottomNav() {
             </span>
             <span className="mt-0.5 text-[10px] font-display font-semibold uppercase tracking-wider text-muted-foreground">Studio</span>
           </button>
-          <NavLink icon={Heart} label="Saved" to={savedTo} active={onSaved} badge={savedCount} />
-          <NavLink icon={User} label="My Fitz" to={profileTo} active={onAccount && !onSaved} />
+          <NavLink icon={Shirt} label="FitCheck" to="/fitcheck" active={onFitcheck} />
+          <NavLink icon={User} label="My Fitz" to={profileTo} active={onAccount} />
         </div>
       </nav>
       <StudioActionSheet open={studioOpen} onOpenChange={setStudioOpen} />

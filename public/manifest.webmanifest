@@ -8,10 +8,16 @@
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#000000",
-  "theme_color": "#FFD700",
+  "theme_color": "#080808",
   "lang": "en-KE",
   "categories": ["shopping", "lifestyle"],
   "icons": [
+    {
+      "src": "/brand/91fitz-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "/icons/icon-192.png",
       "sizes": "192x192",
