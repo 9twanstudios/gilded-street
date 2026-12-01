@@ -10,6 +10,7 @@ import { useNavigate } from "react-router-dom";
 const navLinks = [
   { label: "Home", to: "/" },
   { label: "Shop", to: "/shop" },
+  { label: "FitCheck", to: "/fitcheck" },
   { label: "Drops", to: "/#drops" },
   { label: "Creators", to: "/creators" },
 ];
