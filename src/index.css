@@ -63,16 +63,22 @@
     @apply border-border;
   }
   html {
+    overflow-x: clip;
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
     overscroll-behavior-y: none;
   }
   body {
+    overflow-x: clip;
     @apply bg-background text-foreground font-body antialiased;
     -webkit-font-smoothing: antialiased;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: none;
     text-rendering: optimizeLegibility;
+  }
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 3px;
   }
   /* Native-feeling touch targets */
   a, button, [role="button"] {
