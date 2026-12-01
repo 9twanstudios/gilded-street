@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useWallet, useLedger, formatKES } from "@/hooks/use-wallet";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Package, DollarSign, TrendingUp, Plus, Upload, Store } from "lucide-react";
+import { Package, DollarSign, TrendingUp, Plus, Upload, Store, Loader2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
@@ -34,7 +34,7 @@ export default function CreatorDashboard() {
     enabled: !!user,
   });
 
-  const { data: creatorProfile } = useQuery({
+  const { data: creatorProfile, isLoading: creatorProfileLoading } = useQuery({
     queryKey: ["my-creator-profile", user?.id],
     queryFn: async () => {
       if (!user) return null;
@@ -51,6 +51,14 @@ export default function CreatorDashboard() {
         <Button asChild className="mt-4 bg-primary text-primary-foreground font-display font-bold uppercase tracking-wider hover:bg-gold-dark">
           <Link to="/auth/sign-in">Sign In</Link>
         </Button>
+      </div>
+    );
+  }
+
+  if (!isCreator && !isAdmin && creatorProfileLoading) {
+    return (
+      <div className="container flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="h-7 w-7 animate-spin text-primary" aria-label="Checking creator access" />
       </div>
     );
   }
