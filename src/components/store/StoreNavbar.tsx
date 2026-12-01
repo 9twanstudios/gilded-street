@@ -17,6 +17,7 @@ const navLinks = [
 
 function isNavActive(to: string, pathname: string, hash: string) {
   if (to === "/#drops") return pathname.startsWith("/drops") || (pathname === "/" && hash === "#drops");
+  if (to === "/") return pathname === "/" && !hash;
   if (to === "/fitcheck") return pathname.startsWith("/fitcheck");
   if (to === "/creators") return pathname === "/creators" || pathname.startsWith("/creator/");
   if (to === "/shop") return pathname === "/shop" || pathname.startsWith("/products/");
@@ -34,6 +35,7 @@ export function StoreNavbar() {
 
   useEffect(() => {
     setMobileOpen(false);
+    setSearchOpen(false);
   }, [location.pathname, location.hash]);
 
   const handleSearch = (e: React.FormEvent) => {
