@@ -146,7 +146,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
     track.addToCart(product.id, size, product.price);
     setIsOpen(options?.openCart ?? true);
-  }, [syncToDb, options?.openCart]);
+  }, [syncToDb]);
 
   const removeItem = useCallback((productId: string, size: string) => {
     setItems((prev) => {
