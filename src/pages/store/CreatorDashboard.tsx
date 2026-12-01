@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useWallet, useLedger, formatKES } from "@/hooks/use-wallet";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Package, DollarSign, TrendingUp, Plus, Upload } from "lucide-react";
+import { Package, DollarSign, TrendingUp, Plus, Upload, Store } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
@@ -13,10 +13,9 @@ import { EmptyState } from "@/components/store/EmptyState";
 import SEO from "@/components/SEO";
 
 export default function CreatorDashboard() {
-  const { user } = useAuth();
+  const { user, isCreator, isAdmin } = useAuth();
   const { data: wallet } = useWallet();
   const { data: ledger } = useLedger(user?.id);
-  const queryClient = useQueryClient();
   const [formOpen, setFormOpen] = useState(false);
   const [editProduct, setEditProduct] = useState<any>(null);
 
@@ -51,6 +50,26 @@ export default function CreatorDashboard() {
         <p className="text-muted-foreground">Sign in to access creator dashboard</p>
         <Button asChild className="mt-4 bg-primary text-primary-foreground font-display font-bold uppercase tracking-wider hover:bg-gold-dark">
           <Link to="/auth/sign-in">Sign In</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const canManageCreatorStore = isCreator || isAdmin || creatorProfile?.status === "approved";
+
+  if (!canManageCreatorStore) {
+    return (
+      <div className="container max-w-xl py-16 text-center">
+        <SEO title="Creator Studio | 91 Fitz" description="Apply to sell your work through 91 Fitz." noindex />
+        <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-primary/30 bg-primary/10 text-primary">
+          <Store className="h-7 w-7" />
+        </div>
+        <h1 className="font-heading text-3xl text-gold-gradient">Creator Studio</h1>
+        <p className="mx-auto mt-3 max-w-md text-sm text-muted-foreground">
+          Creator publishing tools are available to approved creators. Apply to open your storefront and manage your listings.
+        </p>
+        <Button asChild className="mt-6 bg-primary text-primary-foreground font-display font-bold uppercase tracking-wider">
+          <Link to="/onboarding/creator">Apply as a Creator</Link>
         </Button>
       </div>
     );
