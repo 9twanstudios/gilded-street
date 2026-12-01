@@ -6,8 +6,9 @@ import {
   LayoutDashboard, Package, Users, ShoppingCart, ChevronLeft, ChevronRight,
   FolderOpen, FileText, Zap, Wallet, BookOpen, ArrowDownToLine, Settings,
   QrCode, BarChart3, Megaphone, FlaskConical, UsersRound, Star, BellRing, Bell,
-  Coins, Share2, History, Bot, UserCheck, ChevronDown,
+  Coins, Share2, History, Bot, UserCheck, ChevronDown, Menu,
 } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 type Item = { label: string; to: string; icon: any };
 type Group = { name: string; items: Item[] };
@@ -54,13 +55,15 @@ const GROUPS: Group[] = [
 export default function AdminLayout() {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(GROUPS.map((g) => [g.name, g.items.some((i) => location.pathname === i.to || location.pathname.startsWith(i.to + "/"))]))
   );
 
   return (
+    <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
     <div className="min-h-screen flex bg-background">
-      <aside className={`${collapsed ? "w-16" : "w-60"} bg-surface border-r border-border flex flex-col transition-all duration-300 shrink-0`}>
+      <aside className={`hidden md:flex ${collapsed ? "w-16" : "w-60"} bg-surface border-r border-border flex flex-col transition-all duration-300 shrink-0`}>
         <div className="h-16 flex items-center justify-between px-4 border-b border-border">
           {!collapsed && <span className="font-heading text-2xl text-gold-gradient">91FITZ</span>}
           <button onClick={() => setCollapsed(!collapsed)} className="text-muted-foreground hover:text-primary transition-colors">
@@ -107,8 +110,15 @@ export default function AdminLayout() {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-40 h-16 bg-surface/95 backdrop-blur border-b border-border flex items-center justify-between px-6">
-          <h2 className="font-display font-bold text-foreground uppercase tracking-wider text-sm">Admin Panel</h2>
+        <header className="sticky top-0 z-40 h-16 bg-surface/95 backdrop-blur border-b border-border flex items-center justify-between px-4 md:px-6">
+          <div className="flex items-center gap-3">
+            <SheetTrigger asChild>
+              <button type="button" className="md:hidden rounded-lg border border-border p-2 text-muted-foreground hover:text-primary" aria-label="Open admin navigation">
+                <Menu className="h-5 w-5" />
+              </button>
+            </SheetTrigger>
+            <h2 className="font-display font-bold text-foreground uppercase tracking-wider text-sm">Admin Panel</h2>
+          </div>
           <div className="flex items-center gap-4">
             <button className="relative text-muted-foreground hover:text-primary transition-colors" aria-label="Notifications">
               <Bell className="h-5 w-5" />
@@ -119,7 +129,7 @@ export default function AdminLayout() {
           </div>
         </header>
 
-        <main className="flex-1 p-6 overflow-auto">
+        <main className="flex-1 min-w-0 p-4 md:p-6 overflow-auto">
           <ErrorBoundary>
             <Suspense fallback={<PageLoader />}>
               <Outlet />
@@ -128,5 +138,32 @@ export default function AdminLayout() {
         </main>
       </div>
     </div>
+    <SheetContent side="left" className="w-[min(84vw,20rem)] border-r border-border bg-surface p-0">
+      <SheetHeader className="border-b border-border p-4 text-left">
+        <SheetTitle className="font-heading text-2xl text-gold-gradient">91FITZ ACP</SheetTitle>
+      </SheetHeader>
+      <nav className="h-[calc(100%-4.5rem)] overflow-y-auto p-3">
+        {GROUPS.map((group) => (
+          <section key={group.name} className="mb-4">
+            <p className="mb-2 px-3 text-[10px] font-display font-bold uppercase tracking-[0.2em] text-muted-foreground">{group.name}</p>
+            <div className="space-y-1">
+              {group.items.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMobileOpen(false)}
+                  className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-display font-semibold transition-colors ${location.pathname === item.to ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-surface-elevated hover:text-primary"}`}
+                >
+                  <item.icon className="h-4 w-4 shrink-0" />
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+          </section>
+        ))}
+        <Link to="/" onClick={() => setMobileOpen(false)} className="mt-3 block border-t border-border px-3 py-3 text-xs text-muted-foreground hover:text-primary">← Back to Store</Link>
+      </nav>
+    </SheetContent>
+    </Sheet>
   );
 }
