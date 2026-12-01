@@ -117,6 +117,9 @@ export default function ProfilePage() {
       social: social as any, interests, style_tags: styleTags, avatar_url: avatarUrl, cover_url: coverUrl,
     });
     setTab("overview");
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("tab", "overview");
+    setSearchParams(nextParams, { replace: true });
   }
 
   async function resetPassword() {
