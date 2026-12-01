@@ -1,6 +1,7 @@
 // Cart domain types (formerly in src/lib/data.ts, now without the legacy mock data).
 export interface Product {
   id: string;
+  slug?: string;
   name: string;
   price: number;
   originalPrice?: number;
