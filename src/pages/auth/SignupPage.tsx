@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,11 @@ export default function SignupPage() {
   const [brandName, setBrandName] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedNext = searchParams.get("next");
+  const nextPath = requestedNext?.startsWith("/") && !requestedNext.startsWith("//") && requestedNext !== "/auth/sign-up"
+    ? requestedNext
+    : "/";
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,7 +36,7 @@ export default function SignupPage() {
       password,
       options: {
         data: { full_name: fullName, phone },
-        emailRedirectTo: window.location.origin,
+        emailRedirectTo: `${window.location.origin}${nextPath}`, 
       },
     });
     if (error) {
@@ -69,7 +74,8 @@ export default function SignupPage() {
 
     setLoading(false);
     toast.success("Account created! Check your email to confirm.");
-    navigate("/login");
+    if (signupData.session) navigate(nextPath, { replace: true });
+    else navigate(`/auth/sign-in?next=${encodeURIComponent(nextPath)}`, { replace: true });
   };
 
   return (
@@ -185,7 +191,7 @@ export default function SignupPage() {
 
           <p className="text-center text-sm text-muted-foreground">
             Already have an account?{" "}
-            <Link to="/auth/sign-in" className="text-primary hover:underline">Sign in</Link>
+            <Link to={`/auth/sign-in?next=${encodeURIComponent(nextPath)}`} className="text-primary hover:underline">Sign in</Link>
           </p>
         </form>
       </div>
