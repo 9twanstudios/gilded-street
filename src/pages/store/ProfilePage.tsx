@@ -81,6 +81,14 @@ export default function ProfilePage() {
     }
   }, [profile]);
 
+  if (authLoading) {
+    return (
+      <div className="container flex min-h-[50vh] items-center justify-center">
+        <div className="h-7 w-7 animate-spin rounded-full border-2 border-primary border-t-transparent" role="status" aria-label="Loading account" />
+      </div>
+    );
+  }
+
   if (!user) {
     return (
       <div className="container py-8">
