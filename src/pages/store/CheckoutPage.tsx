@@ -158,7 +158,7 @@ export default function CheckoutPage() {
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="bg-card rounded-lg border border-border p-6 space-y-4">
             <h2 className="font-display font-bold uppercase tracking-wider text-foreground">Shipping Details</h2>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <Label className="text-muted-foreground">First Name</Label>
                 <Input name="firstName" required className="bg-input border-border text-foreground focus:border-primary" />
