@@ -61,11 +61,12 @@ export default function ProductDetailPage() {
     ? (allProducts?.filter((p) => p.id !== product.id && productDrop.product_ids.includes(p.id)).slice(0, 12) ?? [])
     : [];
 
-  const addSelectedItem = () => {
+  const addSelectedItem = (openCart = true) => {
     if (!selectedSize || !product) return false;
     addItem(
       {
         id: product.id,
+        slug: product.slug,
         name: product.name,
         price: product.price,
         originalPrice: product.original_price ?? undefined,
@@ -76,7 +77,8 @@ export default function ProductDetailPage() {
         sizes: product.sizes,
         inStock: product.in_stock,
       },
-      selectedSize
+      selectedSize,
+      { openCart }
     );
     confetti({ particleCount: 80, spread: 60, origin: { y: 0.7 }, colors: ["#FFD700", "#00E676", "#FFFFFF"] });
     setAdded(true);
@@ -86,7 +88,7 @@ export default function ProductDetailPage() {
 
   const handleAddToCart = () => { addSelectedItem(); };
   const handleBuyNow = () => {
-    if (addSelectedItem()) navigate("/checkout");
+    if (addSelectedItem(false)) navigate("/checkout");
   };
 
   const jsonLd = {
