@@ -18,7 +18,7 @@ function LookCard({ look, creatorName }: { look: Look; creatorName?: string }) {
   const { data: products, isLoading: loadingProducts } = useLookProducts(shopOpen ? look.product_ids : []);
 
   const share = async () => {
-    const url = `${window.location.origin}/fitcheck`;
+    const url = `${window.location.origin}/fitcheck/${look.id}`;
     const text = `${look.caption ?? look.name} — FitCheck on 91 Fitz`;
     if (navigator.share) await navigator.share({ title: "FitCheck — 91 Fitz", text, url }).catch(() => {});
     else window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, "_blank");
