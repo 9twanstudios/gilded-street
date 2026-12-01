@@ -34,6 +34,8 @@ export function MobileBottomNav() {
   const onFitcheck = location.pathname.startsWith("/fitcheck") || location.pathname.startsWith("/fits");
   const profileTo = user ? "/account" : "/auth/sign-in?next=/account";
 
+  if (location.pathname === "/checkout") return null;
+
   return (
     <>
       <nav aria-label="Primary mobile" className="md:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur safe-area-bottom">
