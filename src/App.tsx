@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate, useParams } from "react-router-dom";
 
 
 
@@ -32,6 +32,7 @@ const CreatorsIndexPage = lazy(() => import("@/pages/store/CreatorsIndexPage"));
 
 const CartPage = lazy(() => import("@/pages/store/CartPage"));
 const FitCheckPage = lazy(() => import("@/pages/store/FitCheckPage"));
+const FitCheckDetailPage = lazy(() => import("@/pages/store/FitCheckDetailPage"));
 const FitCheckPostPage = lazy(() => import("@/pages/store/FitCheckPostPage"));
 const QRLandingPage = lazy(() => import("@/pages/store/QRLandingPage"));
 const ReferralCapturePage = lazy(() => import("@/pages/store/ReferralCapturePage"));
@@ -83,6 +84,11 @@ const AdminAuditLog = lazy(() => import("@/pages/admin/AdminAuditLog"));
 const AdminAutomations = lazy(() => import("@/pages/admin/AdminAutomations"));
 const AdminCreatorApplications = lazy(() => import("@/pages/admin/AdminCreatorApplications"));
 const AdminIGEmbeds = lazy(() => import("@/pages/admin/AdminIGEmbeds"));
+
+const FitCheckLegacyRedirect = () => {
+  const { id } = useParams<{ id: string }>();
+  return <Navigate to={"/fitcheck/" + id} replace />;
+};
 
 const queryClient = new QueryClient();
 
@@ -158,8 +164,9 @@ const App = () => (
                     <Route path="/track-order" element={<TrackOrderPage />} />
                     <Route path="/fitcheck" element={<FitCheckPage />} />
                     <Route path="/fitcheck/post" element={<FitCheckPostPage />} />
+                    <Route path="/fitcheck/:id" element={<FitCheckDetailPage />} />
                     <Route path="/fits" element={<Navigate to="/fitcheck" replace />} />
-                    <Route path="/fits/:id" element={<Navigate to="/fitcheck" replace />} />
+                    <Route path="/fits/:id" element={<FitCheckLegacyRedirect />} />
                   </Route>
 
                   {/* Admin (ACP) */}
