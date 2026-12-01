@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ export default function CreatorApplicationPage() {
   const [samples, setSamples] = useState("");
   const [busy, setBusy] = useState(false);
 
-  if (!loading && !user) { navigate("/auth/sign-in?next=/onboarding/creator"); return null; }
+  if (!loading && !user) return <Navigate to="/auth/sign-in?next=%2Fonboarding%2Fcreator" replace />;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
