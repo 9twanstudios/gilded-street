@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { UserPlus, ShoppingBag, Palette } from "lucide-react";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 
 type AccountType = "buyer" | "creator";
 
@@ -82,9 +83,7 @@ export default function SignupPage() {
     <div className="min-h-screen bg-background flex items-center justify-center px-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <Link to="/">
-            <span className="font-heading text-5xl text-gold-gradient tracking-wider">91FITZ</span>
-          </Link>
+          <Link to="/" className="inline-block"><BrandLogo className="mx-auto h-14 w-auto" /></Link>
           <p className="text-muted-foreground mt-2 font-display uppercase tracking-wider text-sm">Create your account</p>
         </div>
 
