@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { formatPrice } from "@/hooks/use-products";
 
@@ -20,12 +20,13 @@ export function AnimeSpotlightHero({ slides }: { slides: SpotlightSlide[] }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
+  const reduceMotion = useReducedMotion();
   const count = slides.length;
 
   const go = useCallback((i: number) => { setIndex(((i % count) + count) % count); setProgress(0); }, [count]);
 
   useEffect(() => {
-    if (paused || count < 2) return;
+    if (paused || count < 2 || reduceMotion) return;
     let last = performance.now();
     let raf = 0;
     const tick = (t: number) => {
@@ -39,14 +40,14 @@ export function AnimeSpotlightHero({ slides }: { slides: SpotlightSlide[] }) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [paused, count]);
+  }, [paused, count, reduceMotion]);
 
   if (count === 0) return null;
   const s = slides[Math.min(index, count - 1)];
 
   return (
     <section
-      className="relative min-h-[80vh] overflow-hidden bg-background"
+      className="relative min-h-[560px] overflow-hidden bg-background md:min-h-[70vh]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onTouchStart={() => setPaused(true)}
@@ -57,10 +58,10 @@ export function AnimeSpotlightHero({ slides }: { slides: SpotlightSlide[] }) {
       <AnimatePresence mode="wait">
         <motion.div
           key={s.id}
-          initial={{ opacity: 0, scale: 1.04 }}
+          initial={reduceMotion ? false : { opacity: 0, scale: 1.04 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: reduceMotion ? 0 : 0.5 }}
           className="absolute inset-0"
         >
           {s.image && <img src={s.image} alt="" className="w-full h-full object-cover opacity-50" />}
@@ -69,14 +70,14 @@ export function AnimeSpotlightHero({ slides }: { slides: SpotlightSlide[] }) {
         </motion.div>
       </AnimatePresence>
 
-      <div className="container relative z-10 flex min-h-[80vh] items-center px-4">
+      <div className="container relative z-10 flex min-h-[560px] items-center px-4 md:min-h-[70vh]">
         <AnimatePresence mode="wait">
           <motion.div
             key={s.id}
-            initial={{ opacity: 0, x: -30 }}
+            initial={reduceMotion ? false : { opacity: 0, x: -30 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 30 }}
-            transition={{ duration: 0.4 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 30 }}
+            transition={{ duration: reduceMotion ? 0 : 0.4 }}
             className="max-w-xl"
           >
             <p className="text-neon font-display font-bold uppercase tracking-[0.35em] text-xs mb-3">{s.kicker}</p>
