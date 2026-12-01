@@ -6,7 +6,7 @@ import { SkeletonProductGrid } from "@/components/store/SkeletonProductGrid";
 import { EmptyState } from "@/components/store/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import SEO from "@/components/SEO";
-import { User, BadgeCheck, ShoppingBag } from "lucide-react";
+import { User, ShoppingBag } from "lucide-react";
 
 export default function CreatorStorefront() {
   const { id } = useParams<{ id: string }>();
@@ -74,7 +74,12 @@ export default function CreatorStorefront() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="font-heading text-4xl text-gold-gradient">{displayName}</h1>
-              {creatorData?.verified && <BadgeCheck className="h-5 w-5 text-primary" aria-label="Verified creator" />}
+              {creatorData?.verified && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/40 bg-rose-500/10 px-2.5 py-1 text-[10px] font-display font-bold uppercase tracking-[.16em] text-rose-200 shadow-[0_0_18px_rgba(225,29,72,.16)]">
+                  <img src="/badges/91fitz-verified-creator.svg" alt="" className="h-4 w-4" />
+                  Verified Creator
+                </span>
+              )}
             </div>
             {creatorData?.bio && <p className="text-muted-foreground text-sm mt-1">{creatorData.bio}</p>}
             {!creatorData?.bio && <p className="text-muted-foreground text-sm">Creator Storefront</p>}
