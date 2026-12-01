@@ -23,6 +23,7 @@ import { useLooks } from "@/hooks/use-fitcheck";
 import { Camera, Plus } from "lucide-react";
 
 type Tab = "looks" | "overview" | "edit" | "orders" | "wishlist" | "wallet" | "referrals" | "qr" | "security";
+const ALLOWED_PROFILE_TABS: Tab[] = ["looks", "overview", "edit", "orders", "wishlist", "referrals", "qr", "security", "wallet"];
 
 export default function ProfilePage() {
   const { user, signOut, isCreator } = useAuth();
@@ -33,15 +34,14 @@ export default function ProfilePage() {
   const { data: ledger } = useLedger(user?.id);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
-  const allowedTabs: Tab[] = ["looks", "overview", "edit", "orders", "wishlist", "referrals", "qr", "security", "wallet"];
-  const initialTab = allowedTabs.includes(requestedTab as Tab) && (requestedTab !== "wallet" || isCreator)
+  const initialTab = ALLOWED_PROFILE_TABS.includes(requestedTab as Tab) && (requestedTab !== "wallet" || isCreator)
     ? requestedTab as Tab
     : "looks";
   const [tab, setTab] = useState<Tab>(initialTab);
 
   useEffect(() => {
     const requested = searchParams.get("tab");
-    const valid = allowedTabs.includes(requested as Tab) && (requested !== "wallet" || isCreator);
+    const valid = ALLOWED_PROFILE_TABS.includes(requested as Tab) && (requested !== "wallet" || isCreator);
     const next: Tab = valid ? requested as Tab : "looks";
     setTab((current) => current === next ? current : next);
     if (requested && !valid) {
