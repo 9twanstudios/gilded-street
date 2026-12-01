@@ -38,7 +38,8 @@ The locked system for the 91FITZ storefront and creator-commerce app. Read this 
 
 ## Logo system
 - Primary direction: 91-dominant, underground-premium, custom geometric lettering.
-- Master monogram: `public/brand/91fitz-mark.svg`; primary wordmark: `public/brand/91fitz-wordmark.svg`.
+- Master monogram: `public/brand/91fitz-mark.svg`; primary wordmark: `public/brand/91fitz-wordmark.svg`; stacked lockup: `public/brand/91fitz-stacked.svg`.
+- Use `-white.svg` variants on dark surfaces and `-black.svg` variants on light surfaces; the app icon is `public/brand/91fitz-app-icon.svg`.
 - Use the shared `BrandLogo` component for live UI placements. Do not recreate the mark using a font or text gradient.
 - Gold-on-dark is the default; white variants are reserved for dark garment or media placements. Preserve negative space and clear space around the mark.
 - Keep the master vector flat. Foil, metallic texture, embroidery and embossing are production treatments, not required effects in the source artwork.
