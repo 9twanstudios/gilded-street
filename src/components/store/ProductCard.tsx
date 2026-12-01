@@ -77,6 +77,7 @@ export function ProductCard({ product, index = 0, onQuickView }: ProductCardProp
     addItem(
       {
         id: product.id,
+        slug: product.slug,
         name: product.name,
         price: product.price,
         originalPrice: origPrice ?? undefined,
