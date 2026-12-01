@@ -36,6 +36,14 @@ The locked system for the 91FITZ storefront and creator-commerce app. Read this 
 - Use tabular numerals for prices, stock, dates, countdowns and ledger values.
 - Keep semantic colors, radii and shadows consistent; do not add per-component token systems.
 
+## Logo system
+- Primary direction: 91-dominant, underground-premium, custom geometric lettering.
+- Master monogram: `public/brand/91fitz-mark.svg`; primary wordmark: `public/brand/91fitz-wordmark.svg`.
+- Use the shared `BrandLogo` component for live UI placements. Do not recreate the mark using a font or text gradient.
+- Gold-on-dark is the default; white variants are reserved for dark garment or media placements. Preserve negative space and clear space around the mark.
+- Keep the master vector flat. Foil, metallic texture, embroidery and embossing are production treatments, not required effects in the source artwork.
+- Never add a crown, shield, animal mascot or unrelated motif to the core identity.
+
 ## Controls
 - Primary: gold fill, black text, existing semantic radius and height.
 - Secondary: restrained outline or text treatment; same dimensions as primary.
