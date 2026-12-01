@@ -47,11 +47,11 @@ export function StoreNavbar() {
               key={link.to}
               to={link.to}
               className={`relative text-sm font-display font-semibold uppercase tracking-widest transition-colors duration-200 hover:text-primary ${
-                location.pathname === link.to ? "text-primary" : "text-foreground"
+                (location.pathname === link.to || (link.to === "/fitcheck" && location.pathname.startsWith("/fitcheck"))) ? "text-primary" : "text-foreground"
               }`}
             >
               {link.label}
-              {location.pathname === link.to && (
+              {(location.pathname === link.to || (link.to === "/fitcheck" && location.pathname.startsWith("/fitcheck"))) && (
                 <motion.div layoutId="nav-underline" className="absolute -bottom-1 left-0 right-0 h-0.5 bg-primary" />
               )}
             </Link>
