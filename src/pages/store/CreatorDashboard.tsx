@@ -13,7 +13,7 @@ import { EmptyState } from "@/components/store/EmptyState";
 import SEO from "@/components/SEO";
 
 export default function CreatorDashboard() {
-  const { user, isCreator, isAdmin } = useAuth();
+  const { user, isCreator, isAdmin, loading: authLoading } = useAuth();
   const { data: wallet } = useWallet();
   const { data: ledger } = useLedger(user?.id);
   const [formOpen, setFormOpen] = useState(false);
@@ -43,6 +43,14 @@ export default function CreatorDashboard() {
     },
     enabled: !!user,
   });
+
+  if (authLoading) {
+    return (
+      <div className="container flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="h-7 w-7 animate-spin text-primary" aria-label="Loading creator access" />
+      </div>
+    );
+  }
 
   if (!user) {
     return (
