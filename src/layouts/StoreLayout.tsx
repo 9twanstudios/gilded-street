@@ -7,17 +7,20 @@ import { FloatingWhatsApp } from "@/components/store/FloatingWhatsApp";
 import { OnboardingBanner } from "@/components/OnboardingBanner";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { PageLoader } from "@/components/PageLoader";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { Suspense } from "react";
 
 export default function StoreLayout() {
+  const { pathname } = useLocation();
+  const isCheckout = pathname === "/checkout";
+
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <ScrollToTop />
       <OnboardingBanner />
       <StoreNavbar />
       <CartSidebar />
-      <main className="flex-1 pb-16 md:pb-0">
+      <main className={isCheckout ? "flex-1" : "flex-1 pb-16 md:pb-0"}>
         <ErrorBoundary>
           <Suspense fallback={<PageLoader />}>
             <Outlet />
@@ -25,7 +28,7 @@ export default function StoreLayout() {
         </ErrorBoundary>
       </main>
       <StoreFooter />
-      <FloatingWhatsApp />
+      {!isCheckout && <FloatingWhatsApp />}
       <MobileBottomNav />
     </div>
   );
