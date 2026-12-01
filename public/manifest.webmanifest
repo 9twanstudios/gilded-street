@@ -13,7 +13,7 @@
   "categories": ["shopping", "lifestyle"],
   "icons": [
     {
-      "src": "/brand/91fitz-mark.svg",
+      "src": "/brand/91fitz-app-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
