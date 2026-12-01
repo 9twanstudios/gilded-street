@@ -152,7 +152,7 @@ export default function FitCheckDetailPage() {
                       <motion.span
                         key={reactionPulse}
                         aria-hidden
-                        initial={{ opacity: 0, y: 2, x: -2, scale: 0.7, rotate: -8 }}
+                        initial={{ opacity: 1, y: 0, x: -2, scale: 0.7, rotate: -8 }}
                         animate={{ opacity: 0, y: -48, x: 14, scale: 1.25, rotate: 12 }}
                         transition={{ duration: 0.85, ease: [0.2, 0.8, 0.2, 1] }}
                         className="pointer-events-none absolute left-1/2 top-0 z-10 text-rose-400"
