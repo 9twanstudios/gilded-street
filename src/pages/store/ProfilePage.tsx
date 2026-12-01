@@ -26,7 +26,7 @@ type Tab = "looks" | "overview" | "edit" | "orders" | "wishlist" | "wallet" | "r
 const ALLOWED_PROFILE_TABS: Tab[] = ["looks", "overview", "edit", "orders", "wishlist", "referrals", "qr", "security", "wallet"];
 
 export default function ProfilePage() {
-  const { user, signOut, isCreator } = useAuth();
+  const { user, signOut, isCreator, loading: authLoading } = useAuth();
   const { data: profile } = useProfile();
   const update = useUpdateProfile();
   const { data: orders } = useMyOrders(user?.id);
@@ -40,6 +40,7 @@ export default function ProfilePage() {
   const [tab, setTab] = useState<Tab>(initialTab);
 
   useEffect(() => {
+    if (authLoading) return;
     const requested = searchParams.get("tab");
     const valid = ALLOWED_PROFILE_TABS.includes(requested as Tab) && (requested !== "wallet" || isCreator);
     const next: Tab = valid ? requested as Tab : "looks";
@@ -49,7 +50,7 @@ export default function ProfilePage() {
       nextParams.delete("tab");
       setSearchParams(nextParams, { replace: true });
     }
-  }, [searchParams, setSearchParams, isCreator]);
+  }, [searchParams, setSearchParams, isCreator, authLoading]);
   const { data: myLooks } = useLooks(user?.id);
   const bigUps = (myLooks ?? []).reduce((s, l) => s + (l.likes_count ?? 0), 0);
 
