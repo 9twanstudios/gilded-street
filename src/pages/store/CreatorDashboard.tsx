@@ -71,7 +71,7 @@ export default function CreatorDashboard() {
     );
   }
 
-  const canManageCreatorStore = isCreator || isAdmin || creatorProfile?.status === "approved";
+  const canManageCreatorStore = isCreator || isAdmin;
 
   if (!canManageCreatorStore) {
     return (

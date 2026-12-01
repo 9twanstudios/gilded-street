@@ -98,7 +98,6 @@ export default function ProductsPage() {
     else if (stockFilter === "out-of-stock") result = result.filter((p) => !p.in_stock);
     const range = PRICE_RANGES[priceRange];
     if (range) result = result.filter((p) => p.price >= range.min && (range.max === Infinity || p.price < range.max));
-    else if (range && range.min > 0) result = result.filter((p) => p.price >= range.min);
     if (selectedSizes.length > 0) result = result.filter((p) => selectedSizes.some((s) => p.sizes.includes(s)));
     result = [...result].sort((a, b) => {
       switch (sort) {
