@@ -1,5 +1,6 @@
 import { useParams, Link } from "react-router-dom";
-import { motion } from "framer-motion";
+import { useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Heart, Loader2, MapPin, Share2, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import SEO from "@/components/SEO";
@@ -17,6 +18,8 @@ import { formatPrice } from "@/lib/format";
 export default function FitCheckDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const [reactionPulse, setReactionPulse] = useState(0);
+  const reduceMotion = useReducedMotion();
   const { data: look, isLoading, isError } = useLookById(id);
   const { data: creators } = useCreatorPosters();
   const { data: likes } = useMyLikes();
@@ -126,16 +129,40 @@ export default function FitCheckDetailPage() {
 
           <div className="mt-6 flex items-center gap-3 border-y border-border py-4">
             {user ? (
-              <Button
-                type="button"
-                variant={liked ? "default" : "outline"}
-                disabled={toggleLike.isPending}
-                onClick={() => toggleLike.mutate({ id: look.id, liked }, { onError: (error) => toast.error(error.message) })}
-                className="rounded-full"
-              >
-                <Heart className={`mr-2 h-4 w-4 ${liked ? "fill-current" : ""}`} />
-                {liked ? "Big Upped" : "Big Up"}
-              </Button>
+              <div className="relative inline-flex">
+                <Button
+                  type="button"
+                  variant={liked ? "default" : "outline"}
+                  disabled={toggleLike.isPending}
+                  onClick={() => toggleLike.mutate(
+                    { id: look.id, liked },
+                    {
+                      onSuccess: () => { if (!liked) setReactionPulse((value) => value + 1); },
+                      onError: (error) => toast.error(error.message),
+                    }
+                  )}
+                  className="rounded-full"
+                >
+                  <Heart className={`mr-2 h-4 w-4 ${liked ? "fill-current" : ""}`} />
+                  {liked ? "Big Upped" : "Big Up"}
+                </Button>
+                {!reduceMotion && (
+                  <AnimatePresence>
+                    {reactionPulse > 0 && (
+                      <motion.span
+                        key={reactionPulse}
+                        aria-hidden
+                        initial={{ opacity: 0, y: 2, x: -2, scale: 0.7, rotate: -8 }}
+                        animate={{ opacity: 0, y: -48, x: 14, scale: 1.25, rotate: 12 }}
+                        transition={{ duration: 0.85, ease: [0.2, 0.8, 0.2, 1] }}
+                        className="pointer-events-none absolute left-1/2 top-0 z-10 text-rose-400"
+                      >
+                        <Heart className="h-5 w-5 fill-current drop-shadow-[0_0_12px_rgba(244,63,94,.5)]" />
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                )}
+              </div>
             ) : (
               <Button asChild variant="outline" className="rounded-full">
                 <Link to={`/auth/sign-in?next=${encodeURIComponent(`/fitcheck/${look.id}`)}`}>
