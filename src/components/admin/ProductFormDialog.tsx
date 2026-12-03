@@ -90,23 +90,24 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
     },
   });
 
+  // Reset once per dialog open/product change. Lookup queries arrive independently;
+  // including them in this reset effect used to overwrite edits made while options loaded.
   useEffect(() => {
-    if (open && product) {
+    if (!open) return;
+    if (product) {
       form.reset({
         name: product.name, slug: product.slug || "", description: product.description || "",
         price: product.price, original_price: product.original_price || "",
         image: product.image, category: product.category,
-        category_id: product.category_id
-          || categories?.find((c) => c.name.toLowerCase() === (product.category || "").toLowerCase())?.id
-          || "",
+        category_id: product.category_id || "",
         sizes: product.sizes, badge: product.badge || "", in_stock: product.in_stock,
         stock_count: product.stock_count ?? "",
         creator_id: product.creator_id || "",
-        drop_id: drops?.find((d) => (d.product_ids || []).includes(product.id))?.id || "",
+        drop_id: "",
         sku: product.sku || "",
       });
       setImagePreview(product.image);
-    } else if (open) {
+    } else {
       form.reset({
         name: "", slug: "", description: "", price: 0, original_price: "",
         image: "", category: "", category_id: "", sizes: [], badge: "", in_stock: true,
@@ -114,7 +115,23 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
       });
       setImagePreview("");
     }
-  }, [open, product, form, categories, drops]);
+  }, [open, product?.id, form]);
+
+  // Resolve category/drop labels after their option queries finish without resetting
+  // fields the admin has already changed.
+  useEffect(() => {
+    if (!open || !product) return;
+    if (categories && !form.getFieldState("category_id").isDirty) {
+      const categoryId = product.category_id
+        || categories.find((category) => category.name.toLowerCase() === (product.category || "").toLowerCase())?.id
+        || "";
+      form.setValue("category_id", categoryId, { shouldDirty: false });
+    }
+    if (drops && !form.getFieldState("drop_id").isDirty) {
+      const dropId = drops.find((drop) => (drop.product_ids || []).includes(product.id))?.id || "";
+      form.setValue("drop_id", dropId, { shouldDirty: false });
+    }
+  }, [open, product?.id, categories, drops, form]);
 
   const watchName = form.watch("name");
   useEffect(() => {
