@@ -41,13 +41,40 @@ export default function DropDetailPage() {
   const dropProducts = allProducts?.filter((p) => drop.product_ids.includes(p.id)) ?? [];
   const isUpcoming = new Date(drop.drop_date) > new Date();
   const isLive = !isUpcoming;
+  const canonicalUrl = `https://9twanfitz.vercel.app/drops/${drop.slug}`;
+  const seoDescription = `${drop.title}: ${drop.description || "Explore a limited 91FITZ streetwear collection."} Shop Nairobi streetwear with M-Pesa checkout and delivery across Kenya.`
+    .replace(/\\s+/g, " ").slice(0, 160);
+  const breadcrumbLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://9twanfitz.vercel.app/" },
+      { "@type": "ListItem", position: 2, name: "Drops", item: "https://9twanfitz.vercel.app/#drops" },
+      { "@type": "ListItem", position: 3, name: drop.title, item: canonicalUrl },
+    ],
+  };
+  const collectionLd = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: drop.title,
+    description: seoDescription,
+    url: canonicalUrl,
+    isPartOf: { "@type": "WebSite", name: "91FITZ — The Gilded Streets", url: "https://9twanfitz.vercel.app/" },
+  };
 
   return (
     <div>
       <Helmet>
-        <title>{drop.title} — 91 Fitz Drops</title>
-        <meta name="description" content={drop.description || `${drop.title} drop from 91 Fitz streetwear.`} />
-        <link rel="canonical" href={`https://9twanfitz.vercel.app/drops/${drop.slug}`} />
+        <title>{drop.title} — 91FITZ Limited Streetwear Drop in Kenya</title>
+        <meta name="description" content={seoDescription} />
+        <meta property="og:title" content={`${drop.title} — 91FITZ`} />
+        <meta property="og:description" content={seoDescription} />
+        {drop.cover_image && <meta property="og:image" content={drop.cover_image} />}
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content={canonicalUrl} />
+        <link rel="canonical" href={canonicalUrl} />
+        <script type="application/ld+json">{JSON.stringify(collectionLd)}</script>
+        <script type="application/ld+json">{JSON.stringify(breadcrumbLd)}</script>
       </Helmet>
 
       {/* Full-bleed Hero */}
