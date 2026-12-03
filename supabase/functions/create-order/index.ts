@@ -8,10 +8,10 @@ const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 
 async function releaseRows(admin: any, rows: any[]) {
-  for (const r of rows) {
-    const { data } = await admin.from("products").select("stock_count").eq("id", r.product_id).single();
-    if (data?.stock_count != null) await admin.from("products").update({ stock_count: data.stock_count + r.quantity, in_stock: true }).eq("id", r.product_id);
-  }
+  const { error } = await admin.rpc("release_reserved_items", {
+    _items: rows.map((row) => ({ product_id: row.product_id, quantity: row.quantity })),
+  });
+  if (error) throw error;
 }
 
 const PHONE_RE = /^(\+?254|0)(7|1)\d{8}$/;
@@ -75,28 +75,37 @@ Deno.serve(async (req) => {
     const creator_id = creatorIds.length === 1 && (products ?? []).every((p: any) => p.creator_id) ? creatorIds[0] : null;
 
     const a = body?.attribution ?? {};
+    // Generate the public order identifier before insertion so the order and
+    // its external reference are committed together, not in a follow-up write.
+    const orderId = crypto.randomUUID();
+    const externalRef = `9F-${orderId.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
     const { data: order, error: oErr } = await admin.from("orders").insert({
+      id: orderId,
+      external_ref: externalRef,
       user_id: user.id, total, shipping_address: address, phone, status: "pending", creator_id,
       payment_method: paymentMethod,
       attribution: a, traffic_source: a.traffic_source ?? "direct",
       seo_landing_page: a.landing ?? null, search_query: a.search_query ?? null,
-    }).select("id,total").single();
+    }).select("id,total,external_ref").single();
     if (oErr) {
       await releaseRows(admin, rows);
       throw oErr;
     }
 
-    const { error: iErr } = await admin.from("order_items").insert(rows.map((r) => ({ ...r, order_id: order.id })));
+    const { error: iErr } = await admin.from("order_items").insert(rows.map((row) => ({ ...row, order_id: order.id })));
     if (iErr) {
       await releaseRows(admin, rows);
-      await admin.from("orders").delete().eq("id", order.id);
+      const { error: cleanupError } = await admin.from("orders").delete().eq("id", order.id);
+      if (cleanupError) console.error("create-order cleanup failed", order.id, cleanupError);
       throw iErr;
     }
 
-    const externalRef = `9F-${order.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
-    await admin.from("orders").update({ external_ref: externalRef }).eq("id", order.id);
-
-    return json({ order_id: order.id, total: order.total, order_code: externalRef, external_ref: externalRef });
+    return json({
+      order_id: order.id,
+      total: order.total,
+      order_code: order.external_ref,
+      external_ref: order.external_ref,
+    });
   } catch (e) {
     console.error("create-order", e);
     return json({ error: "Could not place order. Please try again." }, 500);
