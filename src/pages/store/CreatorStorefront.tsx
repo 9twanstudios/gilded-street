@@ -15,7 +15,7 @@ export default function CreatorStorefront() {
   const { data: profile, isLoading: profileLoading } = useQuery({
     queryKey: ["creator-profile", id],
     queryFn: async () => {
-      const { data, error } = await supabase.from("profiles").select("*").eq("id", id!).single();
+      const { data, error } = await supabase.from("profiles").select("id, full_name, social").eq("id", id!).single();
       if (error) throw error;
       return data;
     },
@@ -25,7 +25,7 @@ export default function CreatorStorefront() {
   const { data: creatorData, isLoading: creatorLoading } = useQuery({
     queryKey: ["creator-data", id],
     queryFn: async () => {
-      const { data } = await supabase.from("creators").select("*").eq("user_id", id!).maybeSingle();
+      const { data } = await supabase.from("creators").select("id, user_id, brand_name, bio, logo_url, verified, creator_tier").eq("user_id", id!).maybeSingle();
       return data;
     },
     enabled: !!id,
@@ -50,7 +50,7 @@ export default function CreatorStorefront() {
   const headerLoading = profileLoading || creatorLoading;
   const displayName = creatorData?.brand_name || profile?.full_name || "Creator";
   const social = (profile?.social ?? {}) as { whatsapp?: string };
-  const whatsapp = (social.whatsapp || profile?.phone || "").replace(/[^0-9]/g, "");
+  const whatsapp = (social.whatsapp || "").replace(/[^0-9]/g, "");
   const publishedLooks = looks ?? [];
   const bigUps = publishedLooks.reduce((sum, look) => sum + (look.likes_count ?? 0), 0);
 
