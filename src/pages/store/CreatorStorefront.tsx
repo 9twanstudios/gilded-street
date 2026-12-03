@@ -6,7 +6,7 @@ import { SkeletonProductGrid } from "@/components/store/SkeletonProductGrid";
 import { EmptyState } from "@/components/store/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import SEO from "@/components/SEO";
-import { User, ShoppingBag, MessageCircle, Heart, Camera } from "lucide-react";
+import { User, ShoppingBag, MessageCircle, Heart } from "lucide-react";
 import { useLooks } from "@/hooks/use-fitcheck";
 
 export default function CreatorStorefront() {
