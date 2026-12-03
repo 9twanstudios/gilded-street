@@ -1,6 +1,6 @@
 /**
- * LDX v12 event tracking — persists to Supabase `events` table.
- * Fire-and-forget, never blocks UI. Adds session id + page path automatically.
+ * LDX event tracking — persists storefront interactions to Supabase `events`.
+ * Fire-and-forget: tracking never blocks shopping or navigation.
  */
 import { supabase } from "@/integrations/supabase/client";
 
@@ -15,6 +15,7 @@ type TrackingEvent =
   | "drop_opened"
   | "story_view"
   | "page_view"
+  | "link_click"
   | "qr_scanned"
   | "cluster_view"
   | "local_view"
@@ -25,8 +26,6 @@ interface TrackingPayload {
 }
 
 const SESSION_KEY = "91fitz_session_id";
-
-// LDX v12.1: in-memory burst limit — drop client-side spam (>20 events / 10s)
 const BURST_WINDOW_MS = 10_000;
 const BURST_MAX = 20;
 const burstLog: number[] = [];
@@ -80,12 +79,13 @@ export const track = {
   dropView: (dropId: string, slug: string) => dispatch("drop_view", { dropId, slug }),
   storyView: (storyId: string, slug: string) => dispatch("story_view", { storyId, slug }),
   pageView: (path: string) => dispatch("page_view", { path }),
+  linkClick: (destination: string, label: string, external: boolean) =>
+    dispatch("link_click", { destination, label, external }),
   qrScanned: (campaignId: string, slug: string) => dispatch("qr_scanned", { campaignId, slug }),
   clusterView: (slug: string) => dispatch("cluster_view", { slug }),
   localView: (slug: string) => dispatch("local_view", { slug }),
 };
 
-// Generic event dispatcher for ad-hoc / versioned event types
 export function trackEvent(event: string, properties: TrackingPayload = {}) {
   return dispatch(event as TrackingEvent, properties);
 }
