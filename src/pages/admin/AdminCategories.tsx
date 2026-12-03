@@ -8,6 +8,7 @@ import { Plus, Edit, Trash2, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { DeleteConfirmDialog } from "@/components/admin/DeleteConfirmDialog";
+import { QueryError } from "@/components/QueryError";
 
 interface EditingCategory {
   id?: string;
@@ -18,53 +19,62 @@ interface EditingCategory {
 }
 
 export default function AdminCategories() {
-  const { data: categories, isLoading } = useCategories();
+  const { data: categories, isLoading, isError, refetch } = useCategories();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<EditingCategory | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
-    if (!editing) return;
+    if (!editing || saving) return;
     if (!editing.name.trim()) {
       toast.error("Name is required");
       return;
     }
-
-    const slug = editing.slug || generateSlug(editing.name);
-    const payload = {
-      name: editing.name.trim(),
-      slug,
-      description: editing.description || null,
-      image: editing.image || null,
-    };
-
-    const { error } = editing.id
-      ? await supabase.from("categories").update(payload).eq("id", editing.id)
-      : await supabase.from("categories").insert(payload);
-
-    if (error) {
-      toast.error(error.message);
+    const slug = (editing.slug || generateSlug(editing.name)).trim();
+    if (!slug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+      toast.error("Use a valid lowercase slug with dashes between words.");
       return;
     }
 
-    toast.success(editing.id ? "Category updated" : "Category added");
-    queryClient.invalidateQueries({ queryKey: ["categories"] });
-    setEditing(null);
+    setSaving(true);
+    try {
+      const payload = {
+        name: editing.name.trim(),
+        slug,
+        description: editing.description.trim() || null,
+        image: editing.image.trim() || null,
+      };
+      const { error } = editing.id
+        ? await supabase.from("categories").update(payload).eq("id", editing.id)
+        : await supabase.from("categories").insert(payload);
+      if (error) throw error;
+
+      toast.success(editing.id ? "Category updated" : "Category added");
+      await queryClient.invalidateQueries({ queryKey: ["categories"] });
+      setEditing(null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Category could not be saved. Try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDelete = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || deleting) return;
     setDeleting(true);
-    const { error } = await supabase.from("categories").delete().eq("id", deleteTarget.id);
-    setDeleting(false);
-    if (error) {
-      toast.error(error.message);
-    } else {
+    try {
+      const { error } = await supabase.from("categories").delete().eq("id", deleteTarget.id);
+      if (error) throw error;
       toast.success("Category deleted");
-      queryClient.invalidateQueries({ queryKey: ["categories"] });
+      await queryClient.invalidateQueries({ queryKey: ["categories"] });
+      setDeleteTarget(null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Category could not be deleted. Check whether products still use it.");
+    } finally {
+      setDeleting(false);
     }
-    setDeleteTarget(null);
   };
 
   return (
@@ -78,6 +88,8 @@ export default function AdminCategories() {
           <Plus className="h-4 w-4 mr-2" /> Add Category
         </Button>
       </div>
+
+      {isError && <div className="mb-4"><QueryError message="Categories could not be loaded. The list may be out of date." onRetry={() => { void refetch(); }} /></div>}
 
       {editing && (
         <div className="bg-card border border-border rounded-lg p-5 mb-6 space-y-4">
@@ -121,10 +133,10 @@ export default function AdminCategories() {
             />
           </div>
           <div className="flex gap-2">
-            <Button onClick={handleSave} className="bg-primary text-primary-foreground font-display font-bold uppercase tracking-wider hover:bg-primary/90">
-              <Save className="h-4 w-4 mr-2" /> Save
+            <Button onClick={handleSave} disabled={saving} className="bg-primary text-primary-foreground font-display font-bold uppercase tracking-wider hover:bg-primary/90">
+              <Save className="h-4 w-4 mr-2" /> {saving ? "Saving…" : "Save"}
             </Button>
-            <Button variant="outline" onClick={() => setEditing(null)} className="border-border text-muted-foreground">
+            <Button variant="outline" disabled={saving} onClick={() => setEditing(null)} className="border-border text-muted-foreground">
               <X className="h-4 w-4 mr-2" /> Cancel
             </Button>
           </div>
@@ -144,6 +156,8 @@ export default function AdminCategories() {
           <tbody>
             {isLoading ? (
               <tr><td colSpan={4} className="p-4 text-muted-foreground text-center">Loading...</td></tr>
+            ) : isError ? (
+              <tr><td colSpan={4} className="p-4 text-muted-foreground text-center">Retry loading categories above.</td></tr>
             ) : categories?.length === 0 ? (
               <tr><td colSpan={4} className="p-4 text-muted-foreground text-center">No categories yet</td></tr>
             ) : (
