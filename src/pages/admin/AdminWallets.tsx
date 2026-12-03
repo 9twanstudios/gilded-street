@@ -1,9 +1,10 @@
 import { useAllWallets, formatKES } from "@/hooks/use-wallet";
 import { Wallet } from "lucide-react";
 import { motion } from "framer-motion";
+import { QueryError } from "@/components/QueryError";
 
 export default function AdminWallets() {
-  const { data: wallets, isLoading } = useAllWallets();
+  const { data: wallets, isLoading, isError, refetch } = useAllWallets();
 
   const totalBalance = wallets?.reduce((s: number, w: any) => s + (w.balance || 0), 0) ?? 0;
 
@@ -11,13 +12,14 @@ export default function AdminWallets() {
     <div>
       <h1 className="font-heading text-4xl text-gold-gradient mb-6">Wallets</h1>
 
+      {isError && <div className="mb-4"><QueryError message="Wallet balances could not be loaded. The platform float is unavailable, not zero." onRetry={() => { void refetch(); }} /></div>}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-card border border-border rounded-lg p-6 mb-6 flex items-center gap-4">
         <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center">
           <Wallet className="h-6 w-6 text-primary" />
         </div>
         <div>
           <p className="text-xs text-muted-foreground font-display uppercase tracking-wider">Total Platform Float</p>
-          <p className="font-heading text-3xl text-primary">{formatKES(totalBalance)}</p>
+          <p className="font-heading text-3xl text-primary">{isError ? "Unavailable" : formatKES(totalBalance)}</p>
         </div>
       </motion.div>
 
@@ -35,6 +37,8 @@ export default function AdminWallets() {
             <tbody>
               {isLoading ? (
                 <tr><td colSpan={4} className="p-4 text-muted-foreground text-center">Loading...</td></tr>
+              ) : isError ? (
+                <tr><td colSpan={4} className="p-4 text-muted-foreground text-center">Retry loading wallet balances above.</td></tr>
               ) : !wallets?.length ? (
                 <tr><td colSpan={4} className="p-4 text-muted-foreground text-center">No wallets</td></tr>
               ) : (
