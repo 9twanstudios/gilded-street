@@ -81,6 +81,7 @@ export default function AdminProducts() {
     try {
       const { error } = await supabase.from("products").delete().eq("id", deleteTarget.id);
       if (error) throw error;
+      logAdminAction("product.deleted", deleteTarget.id);
       toast.success("Product deleted");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["admin-products"] }),
