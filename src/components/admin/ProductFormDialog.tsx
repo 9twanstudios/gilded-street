@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCategories, generateSlug } from "@/hooks/use-products";
 import { useAuth } from "@/hooks/use-auth";
+import { productFormSchema, type ProductFormValues } from "@/lib/product-form-schema";
 import { uploadImage } from "@/components/shared/MediaUploader";
 import { toast } from "sonner";
 import { Upload, X, Image as ImageIcon } from "lucide-react";
@@ -18,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { QueryError } from "@/components/QueryError";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -26,26 +27,6 @@ import {
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 const BADGES = ["New", "Sale", "Hot", "Limited"];
-
-const productSchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(100),
-  slug: z.string().trim().min(1, "Slug is required"),
-  description: z.string().trim().max(1000).optional().or(z.literal("")),
-  price: z.coerce.number().int().positive("Price must be positive"),
-  original_price: z.coerce.number().int().positive().optional().or(z.literal("")),
-  image: z.string().trim().min(1, "Image is required"),
-  category: z.string().min(1, "Category is required"),
-  category_id: z.string().optional(),
-  sizes: z.array(z.string()).min(1, "Select at least one size"),
-  badge: z.string().optional().or(z.literal("")),
-  in_stock: z.boolean(),
-  stock_count: z.coerce.number().int().min(0).optional().or(z.literal("")),
-  creator_id: z.string().optional(),
-  drop_id: z.string().optional(),
-  sku: z.string().trim().max(60).regex(/^[A-Z0-9-]*$/, "Use letters, numbers and dashes").optional().or(z.literal("")),
-});
-
-type ProductFormValues = z.infer<typeof productSchema>;
 
 interface Product {
   id: string;
@@ -72,19 +53,16 @@ interface ProductFormDialogProps {
   creatorMode?: boolean;
 }
 
-const SUPABASE_URL = "https://virdfjjqohgrnsxkkmsl.supabase.co";
-
-
 export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: ProductFormDialogProps) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { data: categories } = useCategories();
+  const { data: categories, isLoading: categoriesLoading, isError: categoriesError, refetch: refetchCategories } = useCategories();
   const isEdit = !!product;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [imagePreview, setImagePreview] = useState<string>("");
 
-  const { data: creators } = useQuery({
+  const { data: creators, isLoading: creatorsLoading, isError: creatorsError, refetch: refetchCreators } = useQuery({
     queryKey: ["admin-creator-options"],
     enabled: open && !creatorMode,
     queryFn: async () => {
@@ -93,7 +71,7 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
       return data ?? [];
     },
   });
-  const { data: drops } = useQuery({
+  const { data: drops, isLoading: dropsLoading, isError: dropsError, refetch: refetchDrops } = useQuery({
     queryKey: ["admin-drop-options"],
     enabled: open && !creatorMode,
     queryFn: async () => {
@@ -104,7 +82,7 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
   });
 
   const form = useForm<ProductFormValues>({
-    resolver: zodResolver(productSchema),
+    resolver: zodResolver(productFormSchema),
     defaultValues: {
       name: "", slug: "", description: "", price: 0, original_price: "",
       image: "", category: "", category_id: "", sizes: [], badge: "", in_stock: true,
@@ -112,23 +90,24 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
     },
   });
 
+  // Reset once per dialog open/product change. Lookup queries arrive independently;
+  // including them in this reset effect used to overwrite edits made while options loaded.
   useEffect(() => {
-    if (open && product) {
+    if (!open) return;
+    if (product) {
       form.reset({
         name: product.name, slug: product.slug || "", description: product.description || "",
         price: product.price, original_price: product.original_price || "",
         image: product.image, category: product.category,
-        category_id: product.category_id
-          || categories?.find((c) => c.name.toLowerCase() === (product.category || "").toLowerCase())?.id
-          || "",
+        category_id: product.category_id || "",
         sizes: product.sizes, badge: product.badge || "", in_stock: product.in_stock,
         stock_count: product.stock_count ?? "",
         creator_id: product.creator_id || "",
-        drop_id: drops?.find((d) => (d.product_ids || []).includes(product.id))?.id || "",
+        drop_id: "",
         sku: product.sku || "",
       });
       setImagePreview(product.image);
-    } else if (open) {
+    } else {
       form.reset({
         name: "", slug: "", description: "", price: 0, original_price: "",
         image: "", category: "", category_id: "", sizes: [], badge: "", in_stock: true,
@@ -136,7 +115,23 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
       });
       setImagePreview("");
     }
-  }, [open, product, form, categories, drops]);
+  }, [open, product?.id, form]);
+
+  // Resolve category/drop labels after their option queries finish without resetting
+  // fields the admin has already changed.
+  useEffect(() => {
+    if (!open || !product) return;
+    if (categories && !form.getFieldState("category_id").isDirty) {
+      const categoryId = product.category_id
+        || categories.find((category) => category.name.toLowerCase() === (product.category || "").toLowerCase())?.id
+        || "";
+      form.setValue("category_id", categoryId, { shouldDirty: false });
+    }
+    if (drops && !form.getFieldState("drop_id").isDirty) {
+      const dropId = drops.find((drop) => (drop.product_ids || []).includes(product.id))?.id || "";
+      form.setValue("drop_id", dropId, { shouldDirty: false });
+    }
+  }, [open, product?.id, categories, drops, form]);
 
   const watchName = form.watch("name");
   useEffect(() => {
@@ -146,16 +141,21 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
   }, [watchName, isEdit, form]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
     setUploading(true);
-    let publicUrl: string;
-    try { publicUrl = await uploadImage(file, "products"); }
-    catch (err) { toast.error(err instanceof Error ? err.message : "Upload failed"); setUploading(false); return; }
-    form.setValue("image", publicUrl, { shouldValidate: true });
-    setImagePreview(publicUrl);
-    setUploading(false);
-    toast.success("Image uploaded");
+    try {
+      const publicUrl = await uploadImage(file, "products");
+      form.setValue("image", publicUrl, { shouldValidate: true, shouldDirty: true });
+      setImagePreview(publicUrl);
+      toast.success("Image uploaded");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Image upload failed");
+    } finally {
+      input.value = "";
+      setUploading(false);
+    }
   };
 
   const clearImage = () => {
@@ -173,16 +173,33 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
   };
 
   const onSubmit = async (values: ProductFormValues) => {
+    if (uploading) {
+      toast.error("Wait for the image upload to finish before saving.");
+      return;
+    }
+    if (categoriesLoading || categoriesError || !categories?.length) {
+      toast.error("Product categories are not ready. Refresh categories before saving.");
+      return;
+    }
+    if (!creatorMode && (creatorsLoading || creatorsError || dropsLoading || dropsError || !creators || !drops)) {
+      toast.error("Creator and drop options are not ready. Refresh them before saving.");
+      return;
+    }
+    if (!creatorMode && (dropsError || !drops)) {
+      toast.error("Drop options could not be loaded. Retry them before saving this assignment.");
+      return;
+    }
+    try {
     const payload: any = {
       name: values.name, slug: values.slug, description: values.description || null,
-      price: values.price, original_price: values.original_price ? Number(values.original_price) : null,
+      price: values.price, original_price: values.original_price === "" || values.original_price === undefined ? null : Number(values.original_price),
       image: values.image, category: values.category, category_id: values.category_id || null,
       sizes: values.sizes, badge: values.badge || null, in_stock: values.in_stock,
     };
-    if (values.stock_count !== "" && values.stock_count !== undefined) {
-      payload.stock_count = Number(values.stock_count);
-      if (payload.stock_count === 0) payload.in_stock = false;
-    }
+    payload.stock_count = values.stock_count === "" || values.stock_count === undefined
+      ? null
+      : Number(values.stock_count);
+    if (payload.stock_count === 0) payload.in_stock = false;
     if (!creatorMode) {
       const sku = (values.sku || "").trim().toUpperCase();
       payload.sku = sku || null;
@@ -204,7 +221,8 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
 
     if (error) { toast.error(error.message); return; }
 
-    // Link product to the selected drop (one drop per product)
+    // Maintain the one-drop-per-product relationship and surface partial failures.
+    let dropLinkFailed = false;
     if (!creatorMode && saved && drops) {
       const target = values.drop_id && values.drop_id !== "none" ? values.drop_id : null;
       for (const d of drops) {
@@ -215,39 +233,60 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
         if (d.id !== target && has) next = ids.filter((i) => i !== saved.id);
         if (next) {
           const { error: dErr } = await supabase.from("drops").update({ product_ids: next }).eq("id", d.id);
-          if (dErr) toast.error(`Drop link failed: ${dErr.message}`);
+          if (dErr) {
+            dropLinkFailed = true;
+            toast.error(`Product saved, but drop assignment failed: ${dErr.message}. Reopen the product to retry.`);
+          }
         }
       }
       queryClient.invalidateQueries({ queryKey: ["drops"] });
       queryClient.invalidateQueries({ queryKey: ["admin-drop-options"] });
     }
 
-    toast.success(
-      creatorMode && !isEdit
-        ? "Product submitted for approval!"
-        : isEdit ? "Product updated" : "Product added"
-    );
     queryClient.invalidateQueries({ queryKey: ["products"] });
     queryClient.invalidateQueries({ queryKey: ["my-creator-products"] });
+    queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+    if (!dropLinkFailed) {
+      toast.success(
+        creatorMode
+          ? (isEdit ? "Changes resubmitted for admin review" : "Product submitted for approval!")
+          : isEdit ? "Product updated" : "Product added"
+      );
+    }
     onOpenChange(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save the product. Check your connection and try again.");
+    }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(nextOpen) => {
+      if (!nextOpen && (uploading || form.formState.isSubmitting)) return;
+      onOpenChange(nextOpen);
+    }}>
       <DialogContent className="bg-card border-border max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-heading text-2xl text-primary">
             {creatorMode ? (isEdit ? "Edit Product" : "Upload Product") : (isEdit ? "Edit Product" : "Add Product")}
           </DialogTitle>
           <DialogDescription className="text-muted-foreground">
-            {creatorMode && !isEdit
-              ? "Your product will be reviewed by admin before going live."
+            {creatorMode
+              ? (isEdit ? "Edits are resubmitted for admin review before the listing goes live again." : "Your product will be reviewed by admin before going live.")
               : isEdit ? "Update the product details below." : "Fill in the product details below."}
           </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            {categoriesError && <QueryError message="Product categories could not be loaded." onRetry={() => { void refetchCategories(); }} />}
+            {!creatorMode && creatorsError && <QueryError message="Creator options could not be loaded." onRetry={() => { void refetchCreators(); }} />}
+            {!creatorMode && dropsError && <QueryError message="Drop options could not be loaded." onRetry={() => { void refetchDrops(); }} />}
+            {categoriesLoading && <p className="text-xs text-muted-foreground" role="status">Loading categories…</p>}
+            {!categoriesLoading && !categoriesError && categories?.length === 0 && (
+              <p className="rounded border border-dashed border-border p-3 text-xs text-muted-foreground">
+                Create a category in ACP → Catalog & Inventory before adding a product.
+              </p>
+            )}
             <FormField control={form.control} name="name" render={({ field }) => (
               <FormItem>
                 <FormLabel className="text-foreground">Name</FormLabel>
@@ -298,7 +337,7 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
                     <div className="relative group w-full aspect-square max-w-[200px] rounded-lg overflow-hidden border border-border bg-background">
                       <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
                       <button type="button" onClick={clearImage}
-                        className="absolute top-2 right-2 p-1 rounded-full bg-background/80 text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors opacity-0 group-hover:opacity-100">
+                        className="absolute top-2 right-2 p-1 rounded-full bg-background/90 text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors">
                         <X className="h-4 w-4" />
                       </button>
                     </div>
@@ -315,7 +354,7 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
                       )}
                     </button>
                   )}
-                  <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
+                  <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileUpload} className="hidden" />
                   <div className="flex items-center gap-2">
                     <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}
                       disabled={uploading} className="border-border text-muted-foreground text-xs">
@@ -467,11 +506,11 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
             )} />
 
             <div className="flex justify-end gap-3 pt-2">
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={uploading || form.formState.isSubmitting}
                 className="border-border text-muted-foreground">Cancel</Button>
-              <Button type="submit" disabled={form.formState.isSubmitting}
+              <Button type="submit" disabled={form.formState.isSubmitting || uploading || categoriesLoading || categoriesError || (!creatorMode && (creatorsLoading || creatorsError || dropsLoading || dropsError))}
                 className="bg-primary text-primary-foreground font-display font-bold uppercase tracking-wider hover:bg-primary/90">
-                {form.formState.isSubmitting ? "Saving..." : creatorMode && !isEdit ? "Submit for Review" : isEdit ? "Update" : "Add Product"}
+                {form.formState.isSubmitting ? "Saving..." : creatorMode ? (isEdit ? "Resubmit for Review" : "Submit for Review") : isEdit ? "Update" : "Add Product"}
               </Button>
             </div>
           </form>

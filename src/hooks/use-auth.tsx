@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -6,6 +6,8 @@ interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
+  authError: string | null;
+  retryRoleHydration: () => Promise<void>;
   isAdmin: boolean;
   isCreator: boolean;
   capabilities: string[];
@@ -17,6 +19,8 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   session: null,
   loading: true,
+  authError: null,
+  retryRoleHydration: async () => {},
   isAdmin: false,
   isCreator: false,
   capabilities: [],
@@ -39,82 +43,141 @@ function deriveCapabilities(roles: string[]): string[] {
       "qr.manage",
       "seo.manage",
       "analytics.view",
-    ].forEach((c) => caps.add(c));
+    ].forEach((capability) => caps.add(capability));
   }
   if (roles.includes("creator")) {
-    ["products.create_own", "products.update_own", "wallet.view_own"].forEach((c) => caps.add(c));
+    ["products.create_own", "products.update_own", "wallet.view_own"].forEach((capability) => caps.add(capability));
   }
   caps.add("orders.create_own");
   caps.add("wallet.view_own");
   return Array.from(caps);
 }
 
+function messageOf(error: unknown) {
+  return error instanceof Error ? error.message : "Your account permissions could not be verified.";
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isCreator, setIsCreator] = useState(false);
   const [capabilities, setCapabilities] = useState<string[]>([]);
+  const roleRequest = useRef(0);
+  const mounted = useRef(true);
 
-  const hydrateRoles = useCallback(async (userId: string) => {
-    const { data } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", userId);
-    const roles = data?.map((r) => r.role as string) ?? [];
-    setIsAdmin(roles.includes("admin"));
-    setIsCreator(roles.includes("creator"));
-    setCapabilities(deriveCapabilities(roles));
+  const clearRoles = useCallback(() => {
+    setIsAdmin(false);
+    setIsCreator(false);
+    setCapabilities([]);
   }, []);
 
-  useEffect(() => {
-    let mounted = true;
+  const resolveSession = useCallback((nextSession: Session | null) => {
+    const requestId = ++roleRequest.current;
+    setSession(nextSession);
+    setUser(nextSession?.user ?? null);
+    setAuthError(null);
 
-    // 1. Subscribe to future auth changes (synchronous handler)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!mounted) return;
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        // Defer DB call to avoid deadlock inside auth callback
-        setTimeout(() => {
-          hydrateRoles(session.user.id);
-        }, 0);
-      } else {
-        setIsAdmin(false);
-        setIsCreator(false);
-        setCapabilities([]);
+    if (!nextSession) {
+      clearRoles();
+      setLoading(false);
+      return;
+    }
+
+    // Never make an access decision using roles from the previous session.
+    clearRoles();
+    setLoading(true);
+
+    // Keep Supabase calls outside the synchronous auth-state callback.
+    setTimeout(async () => {
+      if (!mounted.current || roleRequest.current !== requestId) return;
+      try {
+        const { data, error } = await supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", nextSession.user.id);
+        if (error) throw error;
+        if (!mounted.current || roleRequest.current !== requestId) return;
+
+        const roles = data?.map((row) => row.role as string) ?? [];
+        setIsAdmin(roles.includes("admin"));
+        setIsCreator(roles.includes("creator"));
+        setCapabilities(deriveCapabilities(roles));
+        setAuthError(null);
+      } catch (error) {
+        if (!mounted.current || roleRequest.current !== requestId) return;
+        clearRoles();
+        setAuthError(messageOf(error));
+      } finally {
+        if (mounted.current && roleRequest.current === requestId) setLoading(false);
       }
+    }, 0);
+  }, [clearRoles]);
+
+  const retryRoleHydration = useCallback(async () => {
+    setLoading(true);
+    setAuthError(null);
+    try {
+      const { data: { session: currentSession }, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      resolveSession(currentSession);
+    } catch (error) {
+      setAuthError(messageOf(error));
+      setLoading(false);
+    }
+  }, [resolveSession]);
+
+  useEffect(() => {
+    mounted.current = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!mounted.current) return;
+      resolveSession(nextSession);
     });
 
-    // 2. Initial hydration: gate `loading` on BOTH session + role resolution
     (async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!mounted) return;
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        await hydrateRoles(session.user.id);
+      try {
+        const { data: { session: currentSession }, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        if (mounted.current) resolveSession(currentSession);
+      } catch (error) {
+        if (mounted.current) {
+          clearRoles();
+          setAuthError(messageOf(error));
+          setLoading(false);
+        }
       }
-      if (mounted) setLoading(false);
     })();
 
     return () => {
-      mounted = false;
+      mounted.current = false;
+      roleRequest.current += 1;
       subscription.unsubscribe();
     };
-  }, [hydrateRoles]);
+  }, [clearRoles, resolveSession]);
 
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
   }, []);
 
   const hasCapability = useCallback((cap: string) => capabilities.includes(cap), [capabilities]);
 
   const value = useMemo(
-    () => ({ user, session, loading, isAdmin, isCreator, capabilities, hasCapability, signOut }),
-    [user, session, loading, isAdmin, isCreator, capabilities, hasCapability, signOut],
+    () => ({
+      user,
+      session,
+      loading,
+      authError,
+      retryRoleHydration,
+      isAdmin,
+      isCreator,
+      capabilities,
+      hasCapability,
+      signOut,
+    }),
+    [user, session, loading, authError, retryRoleHydration, isAdmin, isCreator, capabilities, hasCapability, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

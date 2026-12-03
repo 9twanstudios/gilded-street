@@ -7,7 +7,7 @@ export function useAdminStats() {
     queryFn: async () => {
       const [products, orders, profiles, wallets, withdrawals, ledger, commissions] = await Promise.all([
         supabase.from("products").select("id", { count: "exact", head: true }),
-        supabase.from("orders").select("id, total, status", { count: "exact" }),
+        supabase.from("orders").select("id, total, status, created_at", { count: "exact" }).order("created_at", { ascending: false }),
         supabase.from("profiles").select("id", { count: "exact", head: true }),
         supabase.from("wallets").select("balance"),
         supabase.from("withdrawals").select("id, status"),
@@ -15,7 +15,19 @@ export function useAdminStats() {
         supabase.from("commissions").select("platform_fee, creator_earnings"),
       ]);
 
-      const revenue = orders.data?.reduce((s, o) => s + (o.total || 0), 0) ?? 0;
+      if (products.error) throw products.error;
+      if (orders.error) throw orders.error;
+      if (profiles.error) throw profiles.error;
+      if (wallets.error) throw wallets.error;
+      if (withdrawals.error) throw withdrawals.error;
+      if (ledger.error) throw ledger.error;
+      if (commissions.error) throw commissions.error;
+
+      // A pending order is not settled revenue; cancelled orders never count as sales.
+      const paidOrders = (orders.data ?? []).filter((order) =>
+        ["processing", "shipped", "delivered"].includes(order.status)
+      );
+      const revenue = paidOrders.reduce((sum, order) => sum + (order.total || 0), 0);
       const platformFloat = wallets.data?.reduce((s: number, w: any) => s + (w.balance || 0), 0) ?? 0;
       const pendingWithdrawals = withdrawals.data?.filter((w: any) => w.status === "pending").length ?? 0;
       const platformFees = ledger.data?.reduce((s: number, e: any) => s + (e.amount || 0), 0) ?? 0;

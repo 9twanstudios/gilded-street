@@ -13,19 +13,25 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { MediaUploader } from "@/components/shared/MediaUploader";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { QueryError } from "@/components/QueryError";
 
 export default function AdminDrops() {
-  const { data: drops, isLoading } = useDrops();
+  const { data: drops, isLoading, isError, refetch: refetchDrops } = useDrops();
   const createDrop = useCreateDrop();
   const updateDrop = useUpdateDrop();
   const deleteDrop = useDeleteDrop();
-  const { data: products } = useQuery({
+  const { data: products, isLoading: productsLoading, isError: productsError, refetch: refetchProducts } = useQuery({
     queryKey: ["admin-drop-products"],
-    queryFn: async () => (await supabase.from("products").select("id,name,image").order("created_at", { ascending: false })).data ?? [],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("products").select("id,name,image,status").order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
   });
   const [editDrop, setEditDrop] = useState<Drop | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const [form, setForm] = useState({
     title: "", slug: "", description: "", cover_image: "", drop_date: "", active: true, product_ids: [] as string[],
@@ -55,10 +61,13 @@ export default function AdminDrops() {
     e.preventDefault();
     const slug = form.slug || generateSlug(form.title);
     const parsed = form.drop_date ? new Date(form.drop_date) : null;
+    if (saving || createDrop.isPending || updateDrop.isPending) return;
     if (!form.title.trim()) { toast.error("Title is required"); return; }
     if (!parsed || isNaN(parsed.getTime())) { toast.error("Please pick a valid drop date and time"); return; }
+    if (productsLoading || productsError || !products) { toast.error("Product options are not ready. Retry loading them before saving."); return; }
     const payload = { ...form, slug, drop_date: parsed.toISOString() };
 
+    setSaving(true);
     try {
       if (editDrop) {
         await updateDrop.mutateAsync({ id: editDrop.id, ...payload });
@@ -70,25 +79,27 @@ export default function AdminDrops() {
       setIsOpen(false);
     } catch (err: any) {
       toast.error(err?.message ? `Failed to save drop: ${err.message}` : "Failed to save drop");
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!deleteId) return;
+    if (!deleteId || deleteDrop.isPending) return;
     try {
       await deleteDrop.mutateAsync(deleteId);
       toast.success("Drop deleted");
-    } catch {
-      toast.error("Failed to delete");
+      setDeleteId(null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to delete drop. Try again.");
     }
-    setDeleteId(null);
   };
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="font-heading text-4xl text-gold-gradient">Drops</h1>
-        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <Dialog open={isOpen} onOpenChange={(next) => { if (!saving) setIsOpen(next); }}>
           <DialogTrigger asChild>
             <Button onClick={openNew} className="bg-primary text-primary-foreground font-display font-bold uppercase tracking-wider hover:bg-gold-dark">
               <Plus className="h-4 w-4 mr-2" /> New Drop
@@ -99,6 +110,8 @@ export default function AdminDrops() {
               <DialogTitle className="font-heading text-2xl text-foreground">{editDrop ? "Edit" : "New"} Drop</DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
+              {productsError && <QueryError message="Drop product choices could not be loaded." onRetry={() => { void refetchProducts(); }} />}
+              {productsLoading && <p className="text-xs text-muted-foreground" role="status">Loading product choices…</p>}
               <Input placeholder="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value, slug: generateSlug(e.target.value) })} required className="bg-surface border-border" />
               <Input placeholder="Slug" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} className="bg-surface border-border" />
               <Textarea placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="bg-surface border-border" rows={3} />
@@ -106,7 +119,7 @@ export default function AdminDrops() {
               <div>
                 <p className="mb-2 text-xs font-display uppercase tracking-wider text-muted-foreground">Merch in this drop ({form.product_ids.length})</p>
                 <div className="max-h-44 space-y-1 overflow-y-auto rounded border border-border p-2">
-                  {(products ?? []).map((p) => (
+                  {productsError ? <p className="p-2 text-xs text-muted-foreground">Retry loading product choices above.</p> : !productsLoading && products?.length === 0 ? <p className="p-2 text-xs text-muted-foreground">No products available yet.</p> : (products ?? []).map((p) => (
                     <label key={p.id} className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
                       <Checkbox checked={form.product_ids.includes(p.id)} onCheckedChange={(c) => setForm({ ...form, product_ids: c ? [...form.product_ids, p.id] : form.product_ids.filter((x) => x !== p.id) })} />
                       <img src={p.image} alt="" className="h-7 w-7 rounded object-cover" />
@@ -120,15 +133,17 @@ export default function AdminDrops() {
                 <Switch checked={form.active} onCheckedChange={(checked) => setForm({ ...form, active: checked })} />
                 <span className="text-sm text-foreground">Active</span>
               </div>
-              <Button type="submit" className="w-full bg-primary text-primary-foreground font-display font-bold uppercase tracking-wider hover:bg-gold-dark">
-                {editDrop ? "Update" : "Create"} Drop
+              <Button type="submit" disabled={saving || createDrop.isPending || updateDrop.isPending || productsLoading || productsError} className="w-full bg-primary text-primary-foreground font-display font-bold uppercase tracking-wider hover:bg-gold-dark">
+                {saving ? "Saving…" : `${editDrop ? "Update" : "Create"} Drop`}
               </Button>
             </form>
           </DialogContent>
         </Dialog>
       </div>
 
-      {isLoading ? (
+      {isError ? (
+        <QueryError message="Drops could not be loaded." onRetry={() => { void refetchDrops(); }} />
+      ) : isLoading ? (
         <p className="text-muted-foreground">Loading...</p>
       ) : (
         <div className="bg-card border border-border rounded-lg overflow-hidden">

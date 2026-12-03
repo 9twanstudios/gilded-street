@@ -3,12 +3,13 @@ import { motion } from "framer-motion";
 import { useAdminStats } from "@/hooks/use-admin";
 import { formatPrice } from "@/hooks/use-products";
 import { formatKES } from "@/hooks/use-wallet";
+import { QueryError } from "@/components/QueryError";
 
 export default function AdminDashboard() {
-  const { data: stats, isLoading } = useAdminStats();
+  const { data: stats, isLoading, isError, refetch } = useAdminStats();
 
   const statCards = [
-    { label: "Revenue", value: formatPrice(stats?.revenue ?? 0), icon: DollarSign },
+    { label: "Settled Order Value", value: formatPrice(stats?.revenue ?? 0), icon: DollarSign },
     { label: "Orders", value: (stats?.orderCount ?? 0).toString(), icon: ShoppingCart },
     { label: "Products", value: (stats?.productCount ?? 0).toString(), icon: Package },
     { label: "Customers", value: (stats?.customerCount ?? 0).toString(), icon: Users },
@@ -21,6 +22,7 @@ export default function AdminDashboard() {
     <div>
       <h1 className="font-heading text-4xl text-gold-gradient mb-6">Dashboard</h1>
 
+      {isError && <div className="mb-4"><QueryError message="Admin metrics could not be loaded. Values are not being substituted with zero." onRetry={() => { void refetch(); }} /></div>}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         {statCards.map((stat, i) => (
           <motion.div
@@ -34,7 +36,7 @@ export default function AdminDashboard() {
               <stat.icon className="h-5 w-5 text-primary" />
 
             </div>
-            <p className="text-primary font-heading text-3xl">{isLoading ? "..." : stat.value}</p>
+            <p className="text-primary font-heading text-3xl">{isLoading ? "..." : isError ? "Unavailable" : stat.value}</p>
             <p className="text-muted-foreground text-sm font-display uppercase tracking-wider mt-1">{stat.label}</p>
           </motion.div>
         ))}
@@ -56,6 +58,8 @@ export default function AdminDashboard() {
             <tbody>
               {isLoading ? (
                 <tr><td colSpan={3} className="p-4 text-muted-foreground text-center">Loading...</td></tr>
+              ) : isError ? (
+                <tr><td colSpan={3} className="p-4 text-muted-foreground text-center">Retry metrics above.</td></tr>
               ) : stats?.recentOrders.length === 0 ? (
                 <tr><td colSpan={3} className="p-4 text-muted-foreground text-center">No orders yet</td></tr>
               ) : (

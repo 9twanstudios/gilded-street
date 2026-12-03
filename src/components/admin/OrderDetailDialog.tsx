@@ -16,6 +16,9 @@ interface Order {
   id: string;
   total: number;
   status: string;
+  payment_method?: string | null;
+  payment_reference?: string | null;
+  payment_submitted_at?: string | null;
   phone: string | null;
   shipping_address: string | null;
   created_at: string;
@@ -44,6 +47,22 @@ export function OrderDetailDialog({ open, onOpenChange, order }: OrderDetailDial
         </DialogHeader>
 
         <div className="space-y-4">
+          <div className="rounded-lg border border-border bg-background p-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs font-display uppercase tracking-wider text-muted-foreground">Order status</span>
+              <span className="text-xs font-bold uppercase text-primary">{order.status}</span>
+            </div>
+            {order.payment_method && <p className="mt-2 text-xs text-muted-foreground">Method: <span className="text-foreground">{order.payment_method}</span></p>}
+            {order.payment_reference && (
+              <p className="mt-1 break-all text-xs text-muted-foreground">
+                Payment reference: <span className="font-mono text-foreground">{order.payment_reference}</span>
+              </p>
+            )}
+            {order.status === "pending" && order.payment_reference && (
+              <p className="mt-2 text-xs text-amber-500">Reference received — payment still requires provider verification.</p>
+            )}
+            {order.payment_submitted_at && <p className="mt-1 text-xs text-muted-foreground">Submitted: {new Date(order.payment_submitted_at).toLocaleString()}</p>}
+          </div>
           {order.phone && (
             <div>
               <span className="text-xs font-display uppercase tracking-wider text-muted-foreground">Phone</span>
