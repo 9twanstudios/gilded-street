@@ -61,6 +61,7 @@ export default function ProductDetailPage() {
   const completeTheLook = productDrop
     ? (allProducts?.filter((p) => p.id !== product.id && productDrop.product_ids.includes(p.id)).slice(0, 12) ?? [])
     : [];
+  const productSeoDescription = `Shop ${product.name} at 91FITZ. Nairobi streetwear, M-Pesa checkout and delivery across Kenya.`.slice(0, 160);
 
   const addSelectedItem = (openCart = true) => {
     if (!selectedSize || !product) return false;
@@ -122,9 +123,9 @@ export default function ProductDetailPage() {
     <div className="container py-8">
       <Helmet>
         <title>{product.name} — 91 Fitz Premium Streetwear Kenya</title>
-        <meta name="description" content={`Shop ${product.name} at 91FITZ. Nairobi streetwear with M-Pesa checkout and delivery across Kenya.`.slice(0, 160)} />
+        <meta name="description" content={productSeoDescription} />
         <meta property="og:title" content={`${product.name} — 91 Fitz`} />
-        <meta property="og:description" content={product.description || `Shop ${product.name} at 91 Fitz. Premium streetwear from Nairobi.`} />
+        <meta property="og:description" content={productSeoDescription} />
         <meta property="og:image" content={product.image} />
         <meta property="og:url" content={`https://9twanfitz.vercel.app/products/${product.slug}`} />
         <link rel="canonical" href={`https://9twanfitz.vercel.app/products/${product.slug}`} />
