@@ -12,6 +12,9 @@ export function CartSyncNotice({ compact = false }: { compact?: boolean }) {
   if (storageError && syncStatus === "synced") {
     message = "Your account cart is synced, but this browser could not keep an offline copy.";
   }
+  if (storageError && syncStatus === "guest") {
+    message = "Your cart is available in this tab only because this browser could not save an offline copy.";
+  }
 
   return (
     <div
