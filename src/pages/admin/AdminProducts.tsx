@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { ProductFormDialog } from "@/components/admin/ProductFormDialog";
 import { DeleteConfirmDialog } from "@/components/admin/DeleteConfirmDialog";
 import { logAdminAction } from "@/lib/admin-audit";
+import { QueryError } from "@/components/QueryError";
 
 type TabFilter = "all" | "pending" | "approved" | "rejected";
 
@@ -18,9 +19,10 @@ export default function AdminProducts() {
   const [editProduct, setEditProduct] = useState<any>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [actingProduct, setActingProduct] = useState<string | null>(null);
 
   // Fetch ALL products (admin RLS gives full access)
-  const { data: products, isLoading } = useQuery({
+  const { data: products, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin-products"],
     refetchInterval: 15000,
     refetchOnWindowFocus: true,
@@ -42,34 +44,56 @@ export default function AdminProducts() {
 
   const pendingCount = products?.filter((p: any) => (p.status || (p.approved ? "approved" : "pending")) === "pending").length ?? 0;
 
-  const handleApprove = async (id: string) => {
-    const { error } = await supabase.from("products").update({ status: "approved" as any, approved: true }).eq("id", id);
-    if (error) { toast.error(error.message); return; }
-    logAdminAction("product.approved", id);
-    toast.success("Product approved");
-    queryClient.invalidateQueries({ queryKey: ["admin-products"] });
-    queryClient.invalidateQueries({ queryKey: ["products"] });
-  };
-
-  const handleReject = async (id: string) => {
-    const { error } = await supabase.from("products").update({ status: "rejected" as any, approved: false }).eq("id", id);
-    if (error) { toast.error(error.message); return; }
-    logAdminAction("product.rejected", id);
-    toast.success("Product rejected");
-    queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+  const handleModeration = async (id: string, status: "approved" | "rejected") => {
+    if (actingProduct) return;
+    setActingProduct(id);
+    try {
+      const { data, error } = await supabase
+        .from("products")
+        .update({ status: status as any, approved: status === "approved" })
+        .eq("id", id)
+        .eq("status", "pending" as any)
+        .select("id")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) {
+        toast.error("This product is no longer pending. Refresh the list before taking another action.");
+        await queryClient.invalidateQueries({ queryKey: ["admin-products"] });
+        return;
+      }
+      logAdminAction(status === "approved" ? "product.approved" : "product.rejected", id);
+      toast.success(status === "approved" ? "Product approved and published" : "Product rejected");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["admin-products"] }),
+        queryClient.invalidateQueries({ queryKey: ["products"] }),
+        queryClient.invalidateQueries({ queryKey: ["my-creator-products"] }),
+      ]);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Product moderation failed. Try again.");
+    } finally {
+      setActingProduct(null);
+    }
   };
 
   const handleDelete = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || deleting) return;
     setDeleting(true);
-    const { error } = await supabase.from("products").delete().eq("id", deleteTarget.id);
-    setDeleting(false);
-    if (error) { toast.error(error.message); } else {
+    try {
+      const { error } = await supabase.from("products").delete().eq("id", deleteTarget.id);
+      if (error) throw error;
       toast.success("Product deleted");
-      queryClient.invalidateQueries({ queryKey: ["admin-products"] });
-      queryClient.invalidateQueries({ queryKey: ["products"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["admin-products"] }),
+        queryClient.invalidateQueries({ queryKey: ["products"] }),
+        queryClient.invalidateQueries({ queryKey: ["my-creator-products"] }),
+        queryClient.invalidateQueries({ queryKey: ["drops"] }),
+      ]);
+      setDeleteTarget(null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Product could not be deleted. Try again.");
+    } finally {
+      setDeleting(false);
     }
-    setDeleteTarget(null);
   };
 
   const openEdit = (product: any) => { setEditProduct(product); setFormOpen(true); };
@@ -117,6 +141,8 @@ export default function AdminProducts() {
         ))}
       </div>
 
+      {isError && <div className="mb-4"><QueryError message="Products could not be loaded. The list may be out of date; no empty state has been assumed." onRetry={() => { void refetch(); }} /></div>}
+
       <div className="bg-card border border-border rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -132,6 +158,8 @@ export default function AdminProducts() {
             <tbody>
               {isLoading ? (
                 <tr><td colSpan={5} className="p-4 text-muted-foreground text-center">Loading...</td></tr>
+              ) : isError ? (
+                <tr><td colSpan={5} className="p-4 text-muted-foreground text-center">Retry loading products above.</td></tr>
               ) : !filtered?.length ? (
                 <tr><td colSpan={5} className="p-4 text-muted-foreground text-center">No products found</td></tr>
               ) : (
@@ -159,21 +187,21 @@ export default function AdminProducts() {
                         <div className="flex gap-1">
                           {status === "pending" && (
                             <>
-                              <button onClick={() => handleApprove(product.id)}
-                                className="p-1.5 rounded text-success hover:bg-success/10 transition-colors" title="Approve">
+                              <button onClick={() => handleModeration(product.id, "approved")} disabled={!!actingProduct}
+                                className="p-1.5 rounded text-success hover:bg-success/10 transition-colors disabled:opacity-40" title="Approve" aria-label={`Approve ${product.name}`}>
                                 <Check className="h-4 w-4" />
                               </button>
-                              <button onClick={() => handleReject(product.id)}
-                                className="p-1.5 rounded text-destructive hover:bg-destructive/10 transition-colors" title="Reject">
+                              <button onClick={() => handleModeration(product.id, "rejected")} disabled={!!actingProduct}
+                                className="p-1.5 rounded text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-40" title="Reject" aria-label={`Reject ${product.name}`}>
                                 <X className="h-4 w-4" />
                               </button>
                             </>
                           )}
-                          <button onClick={() => openEdit(product)}
+                          <button onClick={() => openEdit(product)} aria-label={`Edit ${product.name}`}
                             className="p-1.5 rounded text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors">
                             <Edit className="h-4 w-4" />
                           </button>
-                          <button onClick={() => setDeleteTarget({ id: product.id, name: product.name })}
+                          <button onClick={() => setDeleteTarget({ id: product.id, name: product.name })} aria-label={`Delete ${product.name}`}
                             className="p-1.5 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors">
                             <Trash2 className="h-4 w-4" />
                           </button>
