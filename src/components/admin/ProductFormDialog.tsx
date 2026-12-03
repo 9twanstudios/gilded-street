@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCategories, generateSlug } from "@/hooks/use-products";
 import { useAuth } from "@/hooks/use-auth";
+import { productFormSchema, type ProductFormValues } from "@/lib/product-form-schema";
 import { uploadImage } from "@/components/shared/MediaUploader";
 import { toast } from "sonner";
 import { Upload, X, Image as ImageIcon } from "lucide-react";
@@ -27,33 +27,6 @@ import {
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 const BADGES = ["New", "Sale", "Hot", "Limited"];
-
-const productSchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(100),
-  slug: z.string().trim().min(1, "Slug is required").max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase words separated by dashes"),
-  description: z.string().trim().max(1000).optional().or(z.literal("")),
-  price: z.coerce.number().int().positive("Price must be positive"),
-  original_price: z.literal("").or(z.coerce.number().int().positive()).optional(),
-  image: z.string().trim().min(1, "Image is required").refine((value) => value.startsWith("/") || /^https?:\/\//i.test(value), "Use a valid image URL or upload an image"),
-  category: z.string().min(1, "Category is required"),
-  category_id: z.string().optional(),
-  sizes: z.array(z.string()).min(1, "Select at least one size"),
-  badge: z.string().optional().or(z.literal("")),
-  in_stock: z.boolean(),
-  stock_count: z.literal("").or(z.coerce.number().int().min(0)).optional(),
-  creator_id: z.string().optional(),
-  drop_id: z.string().optional(),
-  sku: z.string().trim().max(60).regex(/^[A-Z0-9-]*$/, "Use letters, numbers and dashes").optional().or(z.literal("")),
-}).superRefine((values, context) => {
-  if (typeof values.original_price === "number" && values.original_price <= values.price) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["original_price"], message: "Original price must be higher than the selling price" });
-  }
-  if (new Set(values.sizes).size !== values.sizes.length) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["sizes"], message: "Remove duplicate sizes" });
-  }
-});
-
-type ProductFormValues = z.infer<typeof productSchema>;
 
 interface Product {
   id: string;
@@ -89,7 +62,7 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
   const [uploading, setUploading] = useState(false);
   const [imagePreview, setImagePreview] = useState<string>("");
 
-  const { data: creators, isError: creatorsError, refetch: refetchCreators } = useQuery({
+  const { data: creators, isLoading: creatorsLoading, isError: creatorsError, refetch: refetchCreators } = useQuery({
     queryKey: ["admin-creator-options"],
     enabled: open && !creatorMode,
     queryFn: async () => {
@@ -98,7 +71,7 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
       return data ?? [];
     },
   });
-  const { data: drops, isError: dropsError, refetch: refetchDrops } = useQuery({
+  const { data: drops, isLoading: dropsLoading, isError: dropsError, refetch: refetchDrops } = useQuery({
     queryKey: ["admin-drop-options"],
     enabled: open && !creatorMode,
     queryFn: async () => {
@@ -109,7 +82,7 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
   });
 
   const form = useForm<ProductFormValues>({
-    resolver: zodResolver(productSchema),
+    resolver: zodResolver(productFormSchema),
     defaultValues: {
       name: "", slug: "", description: "", price: 0, original_price: "",
       image: "", category: "", category_id: "", sizes: [], badge: "", in_stock: true,
@@ -187,7 +160,7 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
       toast.error("Wait for the image upload to finish before saving.");
       return;
     }
-    if (values.drop_id && values.drop_id !== "none" && (dropsError || !drops)) {
+    if (!creatorMode && (dropsError || !drops)) {
       toast.error("Drop options could not be loaded. Retry them before saving this assignment.");
       return;
     }
@@ -505,7 +478,7 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
             <div className="flex justify-end gap-3 pt-2">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={uploading || form.formState.isSubmitting}
                 className="border-border text-muted-foreground">Cancel</Button>
-              <Button type="submit" disabled={form.formState.isSubmitting || uploading || categoriesLoading || categoriesError || creatorsError}
+              <Button type="submit" disabled={form.formState.isSubmitting || uploading || categoriesLoading || categoriesError || (!creatorMode && (creatorsLoading || creatorsError || dropsLoading || dropsError))}
                 className="bg-primary text-primary-foreground font-display font-bold uppercase tracking-wider hover:bg-primary/90">
                 {form.formState.isSubmitting ? "Saving..." : creatorMode ? (isEdit ? "Resubmit for Review" : "Submit for Review") : isEdit ? "Update" : "Add Product"}
               </Button>
