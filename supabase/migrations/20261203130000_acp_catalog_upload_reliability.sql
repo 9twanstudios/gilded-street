@@ -73,3 +73,61 @@ $$;
 
 REVOKE ALL ON FUNCTION public.admin_delete_product(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_delete_product(uuid) TO authenticated;
+
+
+-- Replace a drop's product collection atomically. This keeps the one-drop-per-product
+-- rule intact when an admin edits a drop directly (not only from the product form).
+CREATE OR REPLACE FUNCTION public.admin_replace_drop_products(_drop_id uuid, _product_ids uuid[])
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  normalized_ids uuid[];
+BEGIN
+  IF NOT public.has_role(auth.uid(), 'admin'::app_role) THEN
+    RAISE EXCEPTION 'Only admins may edit drop product assignments';
+  END IF;
+
+  SELECT COALESCE(array_agg(DISTINCT requested.id ORDER BY requested.id), ARRAY[]::uuid[])
+    INTO normalized_ids
+  FROM unnest(COALESCE(_product_ids, ARRAY[]::uuid[])) AS requested(id);
+
+  IF EXISTS (
+    SELECT 1
+    FROM unnest(normalized_ids) AS requested(id)
+    LEFT JOIN public.products p ON p.id = requested.id
+    WHERE p.id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'One or more selected products no longer exist';
+  END IF;
+
+  -- Match the product-first lock ordering used by admin_assign_product_to_drop.
+  PERFORM p.id
+    FROM public.products p
+   WHERE p.id = ANY(normalized_ids)
+   ORDER BY p.id
+   FOR UPDATE;
+
+  PERFORM 1 FROM public.drops WHERE id = _drop_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Drop not found';
+  END IF;
+
+  IF cardinality(normalized_ids) > 0 THEN
+    UPDATE public.drops d
+       SET product_ids = array_remove(COALESCE(d.product_ids, ARRAY[]::uuid[]), assigned.id)
+      FROM unnest(normalized_ids) AS assigned(id)
+     WHERE d.id <> _drop_id
+       AND assigned.id = ANY(COALESCE(d.product_ids, ARRAY[]::uuid[]));
+  END IF;
+
+  UPDATE public.drops
+     SET product_ids = normalized_ids
+   WHERE id = _drop_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_replace_drop_products(uuid, uuid[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_replace_drop_products(uuid, uuid[]) TO authenticated;
