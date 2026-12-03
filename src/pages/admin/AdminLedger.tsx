@@ -1,11 +1,12 @@
 import { useAllLedger, formatKES } from "@/hooks/use-wallet";
 import { useState } from "react";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { QueryError } from "@/components/QueryError";
 
 export default function AdminLedger() {
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const { data: entries, isLoading } = useAllLedger({
+  const { data: entries, isLoading, isError, refetch } = useAllLedger({
     type: typeFilter || undefined,
     status: statusFilter || undefined,
   });
@@ -39,6 +40,7 @@ export default function AdminLedger() {
         </select>
       </div>
 
+      {isError && <div className="mb-4"><QueryError message="Ledger entries could not be loaded. Financial history is not assumed to be empty." onRetry={() => { void refetch(); }} /></div>}
       <div className="bg-card border border-border rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -55,6 +57,8 @@ export default function AdminLedger() {
             <tbody>
               {isLoading ? (
                 <tr><td colSpan={6} className="p-4 text-muted-foreground text-center">Loading...</td></tr>
+              ) : isError ? (
+                <tr><td colSpan={6} className="p-4 text-muted-foreground text-center">Retry loading ledger entries above.</td></tr>
               ) : !entries?.length ? (
                 <tr><td colSpan={6} className="p-4 text-muted-foreground text-center">No entries</td></tr>
               ) : (
