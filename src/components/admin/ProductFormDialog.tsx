@@ -271,6 +271,10 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
         } as any);
         if (dropError) {
           setPendingSavedProductId(savedId);
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ["admin-products"] }),
+            queryClient.invalidateQueries({ queryKey: ["products"] }),
+          ]);
           toast.error(`Product saved, but drop assignment failed: ${dropError.message}. Retry Save to complete setup.`);
           return;
         }
@@ -290,7 +294,7 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
         queryClient.invalidateQueries({ queryKey: ["drops"] }),
         queryClient.invalidateQueries({ queryKey: ["admin-drop-options"] }),
         queryClient.invalidateQueries({ queryKey: ["creator-products"] }),
-        queryClient.invalidateQueries({ queryKey: ["product", savedId] }),
+        queryClient.invalidateQueries({ queryKey: ["products", savedId] }),
       ]);
       onOpenChange(false);
     } catch (error) {
