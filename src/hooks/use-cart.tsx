@@ -138,6 +138,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .from("cart_items")
         .select("*, products(*)")
         .eq("user_id", user.id);
+      if (requestId !== syncRequestRef.current) return;
       if (error) throw error;
 
       const loaded: CartItem[] = (dbItems ?? [])
