@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useWallet, useLedger, formatKES } from "@/hooks/use-wallet";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Package, DollarSign, TrendingUp, Plus, Upload, Store, Loader2 } from "lucide-react";
+import { Package, DollarSign, TrendingUp, Plus, Upload, Store, Loader2, Pencil } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
@@ -11,6 +11,7 @@ import { formatPrice } from "@/hooks/use-products";
 import { ProductFormDialog } from "@/components/admin/ProductFormDialog";
 import { EmptyState } from "@/components/store/EmptyState";
 import SEO from "@/components/SEO";
+import { QueryError } from "@/components/QueryError";
 
 export default function CreatorDashboard() {
   const { user, isCreator, isAdmin, loading: authLoading } = useAuth();
@@ -19,7 +20,7 @@ export default function CreatorDashboard() {
   const [formOpen, setFormOpen] = useState(false);
   const [editProduct, setEditProduct] = useState<any>(null);
 
-  const { data: myProducts } = useQuery({
+  const { data: myProducts, isLoading: productsLoading, isError: productsError, refetch: refetchProducts } = useQuery({
     queryKey: ["my-creator-products", user?.id],
     queryFn: async () => {
       if (!user) return [];
@@ -34,11 +35,12 @@ export default function CreatorDashboard() {
     enabled: !!user,
   });
 
-  const { data: creatorProfile, isLoading: creatorProfileLoading } = useQuery({
+  const { data: creatorProfile, isLoading: creatorProfileLoading, isError: creatorProfileError, refetch: refetchCreatorProfile } = useQuery({
     queryKey: ["my-creator-profile", user?.id],
     queryFn: async () => {
       if (!user) return null;
-      const { data } = await supabase.from("creators").select("*").eq("user_id", user.id).maybeSingle();
+      const { data, error } = await supabase.from("creators").select("*").eq("user_id", user.id).maybeSingle();
+      if (error) throw error;
       return data;
     },
     enabled: !!user,
@@ -124,6 +126,12 @@ export default function CreatorDashboard() {
         </Button>
       </div>
 
+      {creatorProfileError && (
+        <div className="mb-6 rounded-lg border border-border bg-card p-3">
+          <QueryError message="Your creator profile details could not be loaded. Product management remains available, but your storefront details may be incomplete." onRetry={() => { void refetchCreatorProfile(); }} />
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-card border border-border rounded-lg p-5">
           <DollarSign className="h-5 w-5 text-primary mb-2" />
@@ -137,7 +145,7 @@ export default function CreatorDashboard() {
         </motion.div>
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="bg-card border border-border rounded-lg p-5">
           <Package className="h-5 w-5 text-primary mb-2" />
-          <p className="text-primary font-heading text-3xl">{myProducts?.length ?? 0}</p>
+          <p className="text-primary font-heading text-3xl">{productsLoading ? "…" : productsError ? "—" : myProducts?.length ?? 0}</p>
           <p className="text-muted-foreground text-sm font-display uppercase tracking-wider mt-1">Products</p>
         </motion.div>
       </div>
@@ -146,7 +154,16 @@ export default function CreatorDashboard() {
         <div className="p-5 border-b border-border flex justify-between items-center">
           <h2 className="font-display font-bold uppercase tracking-wider text-foreground">My Products</h2>
         </div>
-        {!myProducts?.length ? (
+        {productsError ? (
+          <QueryError
+            message="Your listings could not be loaded. This is not an empty product catalogue; retry before uploading duplicates."
+            onRetry={() => { void refetchProducts(); }}
+          />
+        ) : productsLoading ? (
+          <div className="space-y-3 p-5" role="status" aria-label="Loading creator products">
+            {Array.from({ length: 3 }).map((_, index) => <div key={index} className="h-14 animate-pulse rounded bg-surface" />)}
+          </div>
+        ) : !myProducts?.length ? (
           <EmptyState
             icon={Upload}
             title="No products yet"
@@ -159,25 +176,34 @@ export default function CreatorDashboard() {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="text-left p-4 text-xs font-display uppercase tracking-wider text-muted-foreground">Name</th>
-                  <th className="text-left p-4 text-xs font-display uppercase tracking-wider text-muted-foreground">Price</th>
-                  <th className="text-left p-4 text-xs font-display uppercase tracking-wider text-muted-foreground">Status</th>
+                  <th className="p-4 text-left text-xs font-display uppercase tracking-wider text-muted-foreground">Name</th>
+                  <th className="p-4 text-left text-xs font-display uppercase tracking-wider text-muted-foreground">Price</th>
+                  <th className="p-4 text-left text-xs font-display uppercase tracking-wider text-muted-foreground">Status</th>
+                  <th className="p-4 text-right text-xs font-display uppercase tracking-wider text-muted-foreground">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {myProducts.map((p: any) => (
-                  <tr key={p.id} className="border-b border-border/50 hover:bg-surface-elevated transition-colors">
+                  <tr key={p.id} className="border-b border-border/50 transition-colors hover:bg-surface-elevated">
                     <td className="p-4">
                       <div className="flex items-center gap-3">
-                        <img src={p.image} alt={p.name} className="w-10 h-10 rounded object-cover" />
-                        <span className="text-sm font-medium text-foreground">{p.name}</span>
+                        <img src={p.image} alt={p.name} loading="lazy" className="h-10 w-10 rounded bg-surface object-cover" />
+                        <div className="min-w-0">
+                          <span className="block truncate text-sm font-medium text-foreground">{p.name}</span>
+                          {p.stock_count !== null && p.stock_count !== undefined && <span className="text-xs text-muted-foreground">{p.stock_count} in stock</span>}
+                        </div>
                       </div>
                     </td>
-                    <td className="p-4 text-sm text-primary font-display font-bold">{formatPrice(p.price)}</td>
+                    <td className="p-4 text-sm font-display font-bold text-primary">{formatPrice(p.price)}</td>
                     <td className="p-4">
-                      <span className={`text-xs font-display font-bold uppercase tracking-wider px-2 py-1 rounded ${statusColor(p.status || (p.approved ? "approved" : "pending"))}`}>
+                      <span className={`rounded px-2 py-1 text-xs font-display font-bold uppercase tracking-wider ${statusColor(p.status || (p.approved ? "approved" : "pending"))}`}>
                         {p.status || (p.approved ? "Approved" : "Pending")}
                       </span>
+                    </td>
+                    <td className="p-4 text-right">
+                      <Button type="button" size="sm" variant="outline" onClick={() => { setEditProduct(p); setFormOpen(true); }} className="border-primary/50 text-primary">
+                        <Pencil className="mr-1.5 h-3.5 w-3.5" /> Edit
+                      </Button>
                     </td>
                   </tr>
                 ))}
