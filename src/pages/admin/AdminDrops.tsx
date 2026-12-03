@@ -42,6 +42,7 @@ export default function AdminDrops() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [coverUploading, setCoverUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [pendingSavedDropId, setPendingSavedDropId] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     title: "", slug: "", description: "", cover_image: "", drop_date: "", active: true, product_ids: [] as string[],
@@ -52,6 +53,7 @@ export default function AdminDrops() {
 
   const resetForm = () => {
     setEditDrop(null);
+    setPendingSavedDropId(null);
     setForm({ title: "", slug: "", description: "", cover_image: "", drop_date: "", active: true, product_ids: [] });
   };
 
@@ -80,8 +82,13 @@ export default function AdminDrops() {
   };
 
   const handleDialogChange = (nextOpen: boolean) => {
-    if (!nextOpen && (coverUploading || saving)) {
-      toast.error(coverUploading ? "Wait for the drop cover upload to finish before closing." : "Wait for the drop save to finish.");
+    if (!nextOpen && (coverUploading || saving || pendingSavedDropId)) {
+      const message = coverUploading
+        ? "Wait for the drop cover upload to finish before closing."
+        : saving
+          ? "Wait for the drop save to finish."
+          : "Finish product assignment or retry it before closing this drop.";
+      toast.error(message);
       return;
     }
     setIsOpen(nextOpen);
@@ -143,13 +150,33 @@ export default function AdminDrops() {
 
     setSaving(true);
     try {
-      if (editDrop) {
-        await updateDrop.mutateAsync({ id: editDrop.id, ...payload });
-        toast.success("Drop updated");
+      const { product_ids: selectedProductIds, ...dropMetadata } = payload;
+      const existingId = editDrop?.id ?? pendingSavedDropId;
+      let savedDropId = existingId;
+
+      if (existingId) {
+        await updateDrop.mutateAsync({ id: existingId, ...dropMetadata });
       } else {
-        await createDrop.mutateAsync(payload);
-        toast.success("Drop created");
+        // Create the drop with an empty product array first; the admin RPC assigns
+        // the selected products atomically and is safe to retry without duplicate drops.
+        savedDropId = await createDrop.mutateAsync({ ...payload, product_ids: [] });
       }
+
+      if (!savedDropId) throw new Error("The save did not return a drop ID.");
+      const { error: assignmentError } = await supabase.rpc("admin_replace_drop_products" as any, {
+        _drop_id: savedDropId,
+        _product_ids: selectedProductIds,
+      } as any);
+
+      if (assignmentError) {
+        setPendingSavedDropId(savedDropId);
+        await refetchDrops();
+        toast.error(`Drop saved, but product assignment failed: ${assignmentError.message}. Retry to finish setup.`);
+        return;
+      }
+
+      setPendingSavedDropId(null);
+      toast.success(existingId ? "Drop updated" : "Drop created");
       await queryClientInvalidate();
       setIsOpen(false);
       resetForm();
@@ -191,7 +218,7 @@ export default function AdminDrops() {
           </DialogTrigger>
           <DialogContent className="max-w-lg border-border bg-card">
             <DialogHeader>
-              <DialogTitle className="font-heading text-2xl text-foreground">{editDrop ? "Edit" : "New"} Drop</DialogTitle>
+              <DialogTitle className="font-heading text-2xl text-foreground">{pendingSavedDropId ? "Complete" : editDrop ? "Edit" : "New"} Drop</DialogTitle>
             </DialogHeader>
             {optionsFailed && (
               <div className="space-y-2 rounded-lg border border-border p-3">
@@ -252,8 +279,9 @@ export default function AdminDrops() {
                 <span className="text-sm text-foreground">Active</span>
               </div>
               <Button type="submit" disabled={!optionsReady || saving || coverUploading} className="w-full bg-primary text-primary-foreground font-display font-bold uppercase tracking-wider hover:bg-gold-dark">
-                {coverUploading ? "Uploading cover…" : saving ? "Saving…" : editDrop ? "Update Drop" : "Create Drop"}
+                {coverUploading ? "Uploading cover…" : saving ? "Saving…" : pendingSavedDropId ? "Retry Product Assignment" : editDrop ? "Update Drop" : "Create Drop"}
               </Button>
+              {pendingSavedDropId && <p className="text-xs text-destructive">The drop record exists, but its product links still need to be saved. Keep this dialog open and retry.</p>}
               <p className="text-[10px] text-muted-foreground">Products assigned to another drop must first be removed from that drop. Pending/rejected creator listings are shown but cannot appear in the public catalogue.</p>
             </form>
           </DialogContent>
