@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { productFormSchema, type ProductFormValues } from "@/lib/product-form-validation";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCategories, generateSlug } from "@/hooks/use-products";
@@ -28,38 +28,7 @@ import {
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 const BADGES = ["New", "Sale", "Hot", "Limited"];
 
-const productSchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(100),
-  slug: z.string().trim().min(1, "Slug is required").regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and single dashes"),
-  description: z.string().trim().max(1000).optional().or(z.literal("")),
-  price: z.coerce.number().int().positive("Price must be positive"),
-  original_price: z.coerce.number().int().positive().optional().or(z.literal("")),
-  image: z.string().trim().min(1, "Image is required").refine(
-    (value) => (value.startsWith("/") && !value.startsWith("//")) || /^https?:\/\/\S+$/i.test(value),
-    "Use a valid public image URL or a site-relative image path",
-  ),
-  category: z.string().min(1, "Category is required"),
-  category_id: z.string().optional(),
-  sizes: z.array(z.string()).min(1, "Select at least one size"),
-  badge: z.string().optional().or(z.literal("")),
-  in_stock: z.boolean(),
-  stock_count: z.preprocess(
-    (value) => value === "" || value === null || value === undefined ? undefined : Number(value),
-    z.number().int().min(0, "Stock count cannot be negative").optional(),
-  ),
-  creator_id: z.string().optional(),
-  drop_id: z.string().optional(),
-  sku: z.string().trim().max(60).regex(/^[A-Z0-9-]*$/, "Use letters, numbers and dashes").optional().or(z.literal("")),
-}).superRefine((values, ctx) => {
-  if (typeof values.original_price === "number" && values.original_price <= values.price) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["original_price"], message: "Original price must be higher than the selling price" });
-  }
-  if (new Set(values.sizes).size !== values.sizes.length) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["sizes"], message: "Remove duplicate sizes" });
-  }
-});
-
-type ProductFormValues = z.infer<typeof productSchema>;
+type ProductFormValues = z.infer<typeof productFormSchema>;
 
 interface Product {
   id: string;
@@ -118,7 +87,7 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
   });
 
   const form = useForm<ProductFormValues>({
-    resolver: zodResolver(productSchema),
+    resolver: zodResolver(productFormSchema),
     defaultValues: {
       name: "", slug: "", description: "", price: 0, original_price: "",
       image: "", category: "", category_id: "", sizes: [], badge: "", in_stock: true,
