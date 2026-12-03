@@ -43,7 +43,10 @@ const productSchema = z.object({
   sizes: z.array(z.string()).min(1, "Select at least one size"),
   badge: z.string().optional().or(z.literal("")),
   in_stock: z.boolean(),
-  stock_count: z.coerce.number().int().min(0).optional().or(z.literal("")),
+  stock_count: z.preprocess(
+    (value) => value === "" || value === null || value === undefined ? undefined : Number(value),
+    z.number().int().min(0, "Stock count cannot be negative").optional(),
+  ),
   creator_id: z.string().optional(),
   drop_id: z.string().optional(),
   sku: z.string().trim().max(60).regex(/^[A-Z0-9-]*$/, "Use letters, numbers and dashes").optional().or(z.literal("")),
