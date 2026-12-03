@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { uploadImage } from "@/components/shared/MediaUploader";
 import { toast } from "sonner";
 import { Upload, X, Image as ImageIcon } from "lucide-react";
+import { QueryError } from "@/components/QueryError";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
@@ -29,11 +30,14 @@ const BADGES = ["New", "Sale", "Hot", "Limited"];
 
 const productSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),
-  slug: z.string().trim().min(1, "Slug is required"),
+  slug: z.string().trim().min(1, "Slug is required").regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and single dashes"),
   description: z.string().trim().max(1000).optional().or(z.literal("")),
   price: z.coerce.number().int().positive("Price must be positive"),
   original_price: z.coerce.number().int().positive().optional().or(z.literal("")),
-  image: z.string().trim().min(1, "Image is required"),
+  image: z.string().trim().min(1, "Image is required").refine(
+    (value) => (value.startsWith("/") && !value.startsWith("//")) || /^https?:\/\/\S+$/i.test(value),
+    "Use a valid public image URL or a site-relative image path",
+  ),
   category: z.string().min(1, "Category is required"),
   category_id: z.string().optional(),
   sizes: z.array(z.string()).min(1, "Select at least one size"),
@@ -43,6 +47,13 @@ const productSchema = z.object({
   creator_id: z.string().optional(),
   drop_id: z.string().optional(),
   sku: z.string().trim().max(60).regex(/^[A-Z0-9-]*$/, "Use letters, numbers and dashes").optional().or(z.literal("")),
+}).superRefine((values, ctx) => {
+  if (typeof values.original_price === "number" && values.original_price <= values.price) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["original_price"], message: "Original price must be higher than the selling price" });
+  }
+  if (new Set(values.sizes).size !== values.sizes.length) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["sizes"], message: "Remove duplicate sizes" });
+  }
 });
 
 type ProductFormValues = z.infer<typeof productSchema>;
@@ -72,19 +83,19 @@ interface ProductFormDialogProps {
   creatorMode?: boolean;
 }
 
-const SUPABASE_URL = "https://virdfjjqohgrnsxkkmsl.supabase.co";
 
 
 export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: ProductFormDialogProps) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { data: categories } = useCategories();
+  const { data: categories, isLoading: categoriesLoading, isError: categoriesError, refetch: refetchCategories } = useCategories();
   const isEdit = !!product;
+  const [pendingSavedProductId, setPendingSavedProductId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [imagePreview, setImagePreview] = useState<string>("");
 
-  const { data: creators } = useQuery({
+  const { data: creators, isLoading: creatorsLoading, isError: creatorsError, refetch: refetchCreators } = useQuery({
     queryKey: ["admin-creator-options"],
     enabled: open && !creatorMode,
     queryFn: async () => {
@@ -93,7 +104,7 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
       return data ?? [];
     },
   });
-  const { data: drops } = useQuery({
+  const { data: drops, isLoading: dropsLoading, isError: dropsError, refetch: refetchDrops } = useQuery({
     queryKey: ["admin-drop-options"],
     enabled: open && !creatorMode,
     queryFn: async () => {
@@ -128,7 +139,7 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
         sku: product.sku || "",
       });
       setImagePreview(product.image);
-    } else if (open) {
+    } else if (open && !pendingSavedProductId) {
       form.reset({
         name: "", slug: "", description: "", price: 0, original_price: "",
         image: "", category: "", category_id: "", sizes: [], badge: "", in_stock: true,
@@ -136,7 +147,7 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
       });
       setImagePreview("");
     }
-  }, [open, product, form, categories, drops]);
+  }, [open, product, form, categories, drops, pendingSavedProductId]);
 
   const watchName = form.watch("name");
   useEffect(() => {
@@ -147,15 +158,19 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    e.target.value = "";
+    if (!file || uploading) return;
     setUploading(true);
-    let publicUrl: string;
-    try { publicUrl = await uploadImage(file, "products"); }
-    catch (err) { toast.error(err instanceof Error ? err.message : "Upload failed"); setUploading(false); return; }
-    form.setValue("image", publicUrl, { shouldValidate: true });
-    setImagePreview(publicUrl);
-    setUploading(false);
-    toast.success("Image uploaded");
+    try {
+      const publicUrl = await uploadImage(file, "products");
+      form.setValue("image", publicUrl, { shouldValidate: true, shouldDirty: true });
+      setImagePreview(publicUrl);
+      toast.success("Image uploaded");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed. Check your connection and retry.");
+    } finally {
+      setUploading(false);
+    }
   };
 
   const clearImage = () => {
@@ -173,81 +188,139 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
   };
 
   const onSubmit = async (values: ProductFormValues) => {
+    if (uploading) {
+      toast.error("Wait for the image upload to finish before saving.");
+      return;
+    }
+    if (categoriesLoading || categoriesError || !categories?.length) {
+      toast.error("Product categories are not ready. Retry the category list before saving.");
+      return;
+    }
+    if (!creatorMode && (creatorsLoading || creatorsError || dropsLoading || dropsError || !drops)) {
+      toast.error("Creator or drop options have not loaded. Retry the options before saving.");
+      return;
+    }
+
+    const existingId = product?.id ?? pendingSavedProductId;
+    const isNewRecord = !existingId;
     const payload: any = {
-      name: values.name, slug: values.slug, description: values.description || null,
-      price: values.price, original_price: values.original_price ? Number(values.original_price) : null,
-      image: values.image, category: values.category, category_id: values.category_id || null,
-      sizes: values.sizes, badge: values.badge || null, in_stock: values.in_stock,
+      name: values.name.trim(),
+      slug: values.slug.trim(),
+      description: values.description?.trim() || null,
+      price: values.price,
+      original_price: values.original_price === "" || values.original_price === undefined ? null : Number(values.original_price),
+      image: values.image.trim(),
+      category: values.category,
+      category_id: values.category_id || null,
+      sizes: values.sizes,
+      badge: values.badge || null,
+      in_stock: values.stock_count === 0 ? false : values.in_stock,
     };
+
     if (values.stock_count !== "" && values.stock_count !== undefined) {
       payload.stock_count = Number(values.stock_count);
-      if (payload.stock_count === 0) payload.in_stock = false;
     }
+
     if (!creatorMode) {
       const sku = (values.sku || "").trim().toUpperCase();
       payload.sku = sku || null;
-      payload.sku_variants = sku ? Object.fromEntries(values.sizes.map((s) => [s, `${sku}-${s.toUpperCase()}`])) : {};
+      payload.sku_variants = sku ? Object.fromEntries(values.sizes.map((size) => [size, `${sku}-${size.toUpperCase()}`])) : {};
       payload.creator_id = values.creator_id && values.creator_id !== "house" ? values.creator_id : null;
-      if (!isEdit) { payload.status = "approved"; payload.approved = true; }
+      if (isNewRecord) {
+        payload.status = "approved";
+        payload.approved = true;
+      }
     }
 
-    // Creator mode: set creator_id and status=pending
-    if (creatorMode && !isEdit && user) {
+    if (creatorMode && isNewRecord) {
+      if (!user) {
+        toast.error("Your creator session expired. Sign in again before submitting.");
+        return;
+      }
       payload.creator_id = user.id;
       payload.status = "pending";
       payload.approved = false;
     }
 
-    const { data: saved, error } = isEdit
-      ? await supabase.from("products").update(payload).eq("id", product!.id).select("id").single()
-      : await supabase.from("products").insert(payload).select("id").single();
+    try {
+      const { data: saved, error } = existingId
+        ? await supabase.from("products").update(payload).eq("id", existingId).select("id").single()
+        : await supabase.from("products").insert(payload).select("id").single();
 
-    if (error) { toast.error(error.message); return; }
+      if (error) {
+        if (error.code === "23505") {
+          toast.error("That product slug or SKU is already in use. Change it and retry.");
+        } else {
+          toast.error(`Product could not be saved: ${error.message}`);
+        }
+        return;
+      }
 
-    // Link product to the selected drop (one drop per product)
-    if (!creatorMode && saved && drops) {
-      const target = values.drop_id && values.drop_id !== "none" ? values.drop_id : null;
-      for (const d of drops) {
-        const ids: string[] = d.product_ids || [];
-        const has = ids.includes(saved.id);
-        let next: string[] | null = null;
-        if (d.id === target && !has) next = [...ids, saved.id];
-        if (d.id !== target && has) next = ids.filter((i) => i !== saved.id);
-        if (next) {
-          const { error: dErr } = await supabase.from("drops").update({ product_ids: next }).eq("id", d.id);
-          if (dErr) toast.error(`Drop link failed: ${dErr.message}`);
+      const savedId = saved?.id ?? existingId;
+      if (!savedId) {
+        toast.error("The save response did not include a product ID. Refresh the product list before retrying.");
+        return;
+      }
+
+      if (!creatorMode) {
+        // RPC updates the drop's UUID array atomically and keeps a product in at most one drop.
+        const targetDropId = values.drop_id && values.drop_id !== "none" ? values.drop_id : null;
+        const { error: dropError } = await supabase.rpc("admin_assign_product_to_drop" as any, {
+          _product_id: savedId,
+          _drop_id: targetDropId,
+        } as any);
+        if (dropError) {
+          setPendingSavedProductId(savedId);
+          toast.error(`Product saved, but drop assignment failed: ${dropError.message}. Retry Save to complete setup.`);
+          return;
         }
       }
-      queryClient.invalidateQueries({ queryKey: ["drops"] });
-      queryClient.invalidateQueries({ queryKey: ["admin-drop-options"] });
-    }
 
-    toast.success(
-      creatorMode && !isEdit
-        ? "Product submitted for approval!"
-        : isEdit ? "Product updated" : "Product added"
-    );
-    queryClient.invalidateQueries({ queryKey: ["products"] });
-    queryClient.invalidateQueries({ queryKey: ["my-creator-products"] });
-    onOpenChange(false);
+      setPendingSavedProductId(null);
+      toast.success(
+        creatorMode
+          ? isNewRecord ? "Product submitted for approval!" : "Product updated and resubmitted for review."
+          : isNewRecord ? "Product added" : "Product updated"
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["products"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-products"] }),
+        queryClient.invalidateQueries({ queryKey: ["my-creator-products"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-drop-products"] }),
+        queryClient.invalidateQueries({ queryKey: ["drops"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-drop-options"] }),
+        queryClient.invalidateQueries({ queryKey: ["creator-products"] }),
+        queryClient.invalidateQueries({ queryKey: ["product", savedId] }),
+      ]);
+      onOpenChange(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? `Save failed: ${error.message}` : "Save failed. Check your connection and retry.");
+    }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => { if (!next) setPendingSavedProductId(null); onOpenChange(next); }}>
       <DialogContent className="bg-card border-border max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-heading text-2xl text-primary">
-            {creatorMode ? (isEdit ? "Edit Product" : "Upload Product") : (isEdit ? "Edit Product" : "Add Product")}
+            {pendingSavedProductId ? "Complete Product Setup" : creatorMode ? (isEdit ? "Edit Product" : "Upload Product") : (isEdit ? "Edit Product" : "Add Product")}
           </DialogTitle>
           <DialogDescription className="text-muted-foreground">
-            {creatorMode && !isEdit
-              ? "Your product will be reviewed by admin before going live."
-              : isEdit ? "Update the product details below." : "Fill in the product details below."}
+            {pendingSavedProductId
+              ? "The product record was saved, but it still needs its drop assignment. Retry below to finish."
+              : creatorMode && !isEdit
+                ? "Your product will be reviewed by admin before going live."
+                : creatorMode && isEdit
+                  ? "Changes to a published product return it to admin review."
+                  : isEdit ? "Update the product details below." : "Fill in the product details below."}
           </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            {categoriesError && <QueryError message="Categories could not be loaded. Retry before adding a product." onRetry={() => { void refetchCategories(); }} />}
+            {!creatorMode && creatorsError && <QueryError message="Creator brand options could not be loaded." onRetry={() => { void refetchCreators(); }} />}
+            {!creatorMode && dropsError && <QueryError message="Drop options could not be loaded. Product-to-drop linking is paused until this recovers." onRetry={() => { void refetchDrops(); }} />}
             <FormField control={form.control} name="name" render={({ field }) => (
               <FormItem>
                 <FormLabel className="text-foreground">Name</FormLabel>
@@ -315,7 +388,7 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
                       )}
                     </button>
                   )}
-                  <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
+                  <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileUpload} className="hidden" />
                   <div className="flex items-center gap-2">
                     <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}
                       disabled={uploading} className="border-border text-muted-foreground text-xs">
@@ -471,7 +544,7 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
                 className="border-border text-muted-foreground">Cancel</Button>
               <Button type="submit" disabled={form.formState.isSubmitting}
                 className="bg-primary text-primary-foreground font-display font-bold uppercase tracking-wider hover:bg-primary/90">
-                {form.formState.isSubmitting ? "Saving..." : creatorMode && !isEdit ? "Submit for Review" : isEdit ? "Update" : "Add Product"}
+                {form.formState.isSubmitting ? "Saving..." : pendingSavedProductId ? "Retry Drop Assignment" : creatorMode && !isEdit ? "Submit for Review" : isEdit ? "Update" : "Add Product"}
               </Button>
             </div>
           </form>
