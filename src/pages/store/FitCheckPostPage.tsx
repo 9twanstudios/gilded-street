@@ -5,6 +5,8 @@ import SEO from "@/components/SEO";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { toast } from "sonner";
 import { MediaUploader } from "@/components/shared/MediaUploader";
 import { useAuth } from "@/hooks/use-auth";
 import { useProducts } from "@/hooks/use-products";
@@ -24,16 +26,17 @@ export default function FitCheckPostPage() {
   const [estate, setEstate] = useState("");
   const [vibe, setVibe] = useState("");
   const [tagged, setTagged] = useState<Set<string>>(new Set());
+  const [publicConsent, setPublicConsent] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) navigate("/auth/sign-in?next=/fitcheck/post", { replace: true });
   }, [loading, user, navigate]);
 
   const approved = useMemo(() => (products ?? []).filter((p) => p.approved), [products]);
-  const valid = coverImage && caption.trim().length > 0;
+  const valid = Boolean(coverImage && caption.trim().length > 0);
 
   const submit = async () => {
-    if (!valid) return;
+    if (!valid || !publicConsent || createLook.isPending) return;
     try {
       await createLook.mutateAsync({
         cover_image: coverImage,
@@ -42,9 +45,10 @@ export default function FitCheckPostPage() {
         vibe: vibe || undefined,
         product_ids: [...tagged],
       });
+      toast.success("Your FitCheck has been published.");
       navigate("/fitcheck");
-    } catch {
-      /* toast surfaces the error */
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not publish your FitCheck. Your draft is still here; try again.");
     }
   };
 
@@ -105,10 +109,29 @@ export default function FitCheckPostPage() {
           </div>
         </div>
 
-        <Button onClick={submit} disabled={!valid || createLook.isPending} className="w-full font-display uppercase tracking-widest">
+        <div className="flex items-start gap-3 rounded-lg border border-border bg-card p-4">
+          <Checkbox
+            id="fitcheck-public-consent"
+            checked={publicConsent}
+            onCheckedChange={(checked) => setPublicConsent(checked === true)}
+            aria-describedby="fitcheck-public-consent-help"
+          />
+          <div className="space-y-1">
+            <Label htmlFor="fitcheck-public-consent" className="cursor-pointer text-sm text-foreground">
+              I have permission to share this image and understand this FitCheck will be public.
+            </Label>
+            <p id="fitcheck-public-consent-help" className="text-xs text-muted-foreground">
+              Your photo, caption, estate and tagged products can be viewed by anyone. Only share content you have the right to publish.
+            </p>
+          </div>
+        </div>
+
+        <Button onClick={submit} disabled={!valid || !publicConsent || createLook.isPending} className="w-full font-display uppercase tracking-widest">
           {createLook.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : "Post to FitCheck"}
         </Button>
-        <p className="text-center text-xs text-muted-foreground">Community looks are public. Tagged pieces link straight to your shop.</p>
+        <p className="text-center text-xs text-muted-foreground" role="status">
+          {!valid ? "Add your photo and caption to continue." : !publicConsent ? "Confirm public sharing to enable publishing." : "Your post will be public after you publish it."}
+        </p>
       </div>
     </div>
   );

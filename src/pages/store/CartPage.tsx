@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { Trash2, Plus, Minus, ShoppingBag } from "lucide-react";
 import { motion } from "framer-motion";
 import { Helmet } from "react-helmet-async";
+import { CartSyncNotice } from "@/components/store/CartSyncNotice";
 
 export default function CartPage() {
   const { items, total, removeItem, updateQuantity } = useCart();
@@ -16,6 +17,7 @@ export default function CartPage() {
       </Helmet>
 
       <h1 className="font-heading text-5xl text-gold-gradient mb-8">Your Cart</h1>
+      {items.length > 0 && <div className="mb-6"><CartSyncNotice /></div>}
 
       {items.length === 0 ? (
         <div className="text-center py-20">

@@ -4,6 +4,7 @@ import { formatPrice } from "@/hooks/use-products";
 import { Button } from "@/components/ui/button";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link } from "react-router-dom";
+import { CartSyncNotice } from "@/components/store/CartSyncNotice";
 
 export function CartSidebar() {
   const { items, isOpen, setIsOpen, removeItem, updateQuantity, total, itemCount } = useCart();
@@ -75,6 +76,7 @@ export function CartSidebar() {
             {/* Footer */}
             {items.length > 0 && (
               <div className="p-6 border-t border-border space-y-4">
+                <CartSyncNotice compact />
                 <div className="flex justify-between items-center">
                   <span className="text-muted-foreground font-display uppercase tracking-wider text-sm">Total</span>
                   <span className="text-primary font-heading text-3xl">{formatPrice(total)}</span>
