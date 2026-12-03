@@ -11,6 +11,7 @@ import { MediaUploader } from "@/components/shared/MediaUploader";
 import { useAuth } from "@/hooks/use-auth";
 import { useProducts } from "@/hooks/use-products";
 import { useCreateLook } from "@/hooks/use-fitcheck";
+import { QueryError } from "@/components/QueryError";
 
 const ESTATES = ["Kilimani", "Kariobangi", "Kibera", "South B", "South C", "Eastleigh", "Mathare", "Dandora", "Umoja", "Westlands"];
 
@@ -18,7 +19,7 @@ const ESTATES = ["Kilimani", "Kariobangi", "Kibera", "South B", "South C", "East
 export default function FitCheckPostPage() {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
-  const { data: products } = useProducts();
+  const { data: products, isLoading: productsLoading, isError: productsError, refetch: refetchProducts } = useProducts();
   const createLook = useCreateLook();
 
   const [coverImage, setCoverImage] = useState("");
@@ -91,22 +92,37 @@ export default function FitCheckPostPage() {
 
         <div>
           <Label>Tag the merch you're wearing</Label>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {approved.map((p) => {
-              const on = tagged.has(p.id);
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setTagged((s) => { const n = new Set(s); on ? n.delete(p.id) : n.add(p.id); return n; })}
-                  className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${on ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-primary/50"}`}
-                >
-                  {p.name}
-                </button>
-              );
-            })}
-          </div>
+          {productsError ? (
+            <div className="mt-2 rounded-lg border border-border bg-card p-3">
+              <QueryError message="The product list could not be loaded. You can retry or publish without product tags." onRetry={() => { void refetchProducts(); }} />
+            </div>
+          ) : productsLoading ? (
+            <p className="mt-2 text-xs text-muted-foreground" role="status">Loading approved products…</p>
+          ) : approved.length === 0 ? (
+            <p className="mt-2 text-xs text-muted-foreground">There are no approved products to tag yet. You can still publish your look.</p>
+          ) : (
+            <div className="mt-2 flex max-h-44 flex-wrap gap-2 overflow-y-auto rounded-lg border border-border p-2">
+              {approved.map((p) => {
+                const on = tagged.has(p.id);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setTagged((current) => {
+                      const next = new Set(current);
+                      if (on) next.delete(p.id);
+                      else next.add(p.id);
+                      return next;
+                    })}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${on ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-primary/50"}`}
+                  >
+                    {p.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div className="flex items-start gap-3 rounded-lg border border-border bg-card p-4">

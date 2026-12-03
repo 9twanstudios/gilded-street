@@ -12,7 +12,7 @@ export function QueryError({ message = "Something went wrong loading this conten
     <div className="text-center py-16 px-4" role="alert">
       <p className="text-muted-foreground mb-4">{message}</p>
       {onRetry && (
-        <Button variant="outline" onClick={onRetry} className="border-primary text-primary">
+        <Button type="button" variant="outline" onClick={onRetry} className="border-primary text-primary">
           <RefreshCcw className="mr-2 h-4 w-4" /> Try again
         </Button>
       )}
