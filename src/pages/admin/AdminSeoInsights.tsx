@@ -20,7 +20,7 @@ function useSeoInsights() {
     queryFn: async () => {
       const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
       const [metrics, alerts] = await Promise.all([
-        supabase.from("seo_metrics").select("*").gte("date", since).order("date", { ascending: false }).limit(1000),
+        supabase.from("seo_metrics").select("*").gte("date", since).order("date", { ascending: false }).limit(5000),
         supabase.from("seo_alerts").select("*").is("resolved_at", null).order("created_at", { ascending: false }).limit(20),
       ]);
       if (metrics.error) throw metrics.error;
@@ -100,7 +100,7 @@ export default function AdminSeoInsights() {
         <Tile icon={<Eye />} label="Impressions · 30d" value={isLoading ? "…" : totals.impressions.toLocaleString()} />
         <Tile icon={<MousePointerClick />} label="Search clicks · 30d" value={isLoading ? "…" : totals.clicks.toLocaleString()} />
         <Tile icon={<TrendingUp />} label="Weighted CTR" value={isLoading ? "…" : `${avgCtr.toFixed(2)}%`} />
-        <Tile icon={<Globe />} label="Indexed URLs" value={isLoading ? "…" : indexedUrls.toLocaleString()} />
+        <Tile icon={<Globe />} label="Indexed URLs · 30d" value={isLoading ? "…" : indexedUrls.toLocaleString()} />
       </div>
 
       {alerts.length > 0 && (
