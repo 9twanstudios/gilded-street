@@ -49,8 +49,9 @@ export function useCreateDrop() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (drop: Omit<Drop, "id" | "created_at" | "updated_at">) => {
-      const { error } = await supabase.from("drops").insert(drop);
+      const { data, error } = await supabase.from("drops").insert(drop).select("id").single();
       if (error) throw error;
+      return data.id;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["drops"] }),
   });
