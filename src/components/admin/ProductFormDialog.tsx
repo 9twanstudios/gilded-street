@@ -160,6 +160,14 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
       toast.error("Wait for the image upload to finish before saving.");
       return;
     }
+    if (categoriesLoading || categoriesError || !categories?.length) {
+      toast.error("Product categories are not ready. Refresh categories before saving.");
+      return;
+    }
+    if (!creatorMode && (creatorsLoading || creatorsError || dropsLoading || dropsError || !creators || !drops)) {
+      toast.error("Creator and drop options are not ready. Refresh them before saving.");
+      return;
+    }
     if (!creatorMode && (dropsError || !drops)) {
       toast.error("Drop options could not be loaded. Retry them before saving this assignment.");
       return;
@@ -257,6 +265,11 @@ export function ProductFormDialog({ open, onOpenChange, product, creatorMode }: 
             {!creatorMode && creatorsError && <QueryError message="Creator options could not be loaded." onRetry={() => { void refetchCreators(); }} />}
             {!creatorMode && dropsError && <QueryError message="Drop options could not be loaded." onRetry={() => { void refetchDrops(); }} />}
             {categoriesLoading && <p className="text-xs text-muted-foreground" role="status">Loading categories…</p>}
+            {!categoriesLoading && !categoriesError && categories?.length === 0 && (
+              <p className="rounded border border-dashed border-border p-3 text-xs text-muted-foreground">
+                Create a category in ACP → Catalog & Inventory before adding a product.
+              </p>
+            )}
             <FormField control={form.control} name="name" render={({ field }) => (
               <FormItem>
                 <FormLabel className="text-foreground">Name</FormLabel>
