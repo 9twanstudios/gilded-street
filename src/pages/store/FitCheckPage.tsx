@@ -7,6 +7,7 @@ import { useLooks, useCreatorPosters, useLookProducts, useMyLikes, useToggleLike
 import { useAuth } from "@/hooks/use-auth";
 import type { Look } from "@/hooks/use-fitcheck";
 import { formatPrice } from "@/lib/format";
+import { QueryError } from "@/components/QueryError";
 
 /** One 9:16 look card: full-bleed media, Big Up, and Shop This Fit product chips. */
 function LookCard({ look, creatorName }: { look: Look; creatorName?: string }) {
@@ -97,7 +98,7 @@ function LookCard({ look, creatorName }: { look: Look; creatorName?: string }) {
 }
 
 export default function FitCheckPage() {
-  const { data: looks, isLoading } = useLooks();
+  const { data: looks, isLoading, isError, refetch } = useLooks();
   const { data: creators } = useCreatorPosters();
 
   return (
@@ -123,6 +124,8 @@ export default function FitCheckPage() {
         <div className="flex justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden />
         </div>
+      ) : isError && !looks ? (
+        <QueryError message="Couldn't load FitCheck. Check your connection and try again." onRetry={() => { void refetch(); }} />
       ) : !looks?.length ? (
         <div className="rounded-xl border border-dashed border-border p-10 text-center">
           <p className="font-display text-lg font-bold uppercase tracking-wider">No looks yet</p>

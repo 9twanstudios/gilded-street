@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import InviteTab from "@/components/store/InviteTab";
 import { useLooks } from "@/hooks/use-fitcheck";
+import { QueryError } from "@/components/QueryError";
 import { Camera, Plus } from "lucide-react";
 
 type Tab = "looks" | "overview" | "edit" | "orders" | "wishlist" | "wallet" | "referrals" | "qr" | "security";
@@ -29,8 +30,8 @@ export default function ProfilePage() {
   const { user, signOut, isCreator, loading: authLoading } = useAuth();
   const { data: profile } = useProfile();
   const update = useUpdateProfile();
-  const { data: orders } = useMyOrders(user?.id);
-  const { data: wishlistItems } = useWishlist();
+  const { data: orders, isLoading: ordersLoading, isError: ordersError, refetch: refetchOrders } = useMyOrders(user?.id);
+  const { data: wishlistItems, isLoading: wishlistLoading, isError: wishlistError, refetch: refetchWishlist } = useWishlist();
   const { data: ledger } = useLedger(user?.id);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
@@ -160,8 +161,8 @@ export default function ProfilePage() {
             {[
               { n: myLooks?.length ?? 0, l: "Looks" },
               { n: bigUps, l: "Big Ups" },
-              { n: orders?.length ?? 0, l: "Orders" },
-              { n: wishlistItems?.length ?? 0, l: "Saved" },
+              { n: ordersLoading ? "…" : ordersError && !orders ? "—" : orders?.length ?? 0, l: "Orders" },
+              { n: wishlistLoading ? "…" : wishlistError && !wishlistItems ? "—" : wishlistItems?.length ?? 0, l: "Saved" },
             ].map((s) => (
               <div key={s.l}>
                 <p className="font-heading text-2xl text-primary leading-none">{s.n}</p>
@@ -231,9 +232,18 @@ export default function ProfilePage() {
           </div>
           <div className="bg-card border border-border rounded-lg p-5">
             <h3 className="font-display font-bold uppercase tracking-wider text-sm text-foreground mb-3">Recent Orders</h3>
-            {orders && orders.length > 0 ? <div className="space-y-2">{orders.slice(0, 3).map((o: any) => (
-              <div key={o.id} className="flex justify-between text-sm"><span className="text-muted-foreground">{formatDate(o.created_at)}</span><span className="text-primary">{formatKES(o.total)}</span></div>
-            ))}</div> : <p className="text-muted-foreground text-sm">No orders yet.</p>}
+            {ordersLoading && !orders ? (
+              <p className="text-sm text-muted-foreground" role="status">Loading recent orders…</p>
+            ) : ordersError && !orders ? (
+              <QueryError message="Your recent orders couldn't be loaded." onRetry={() => { void refetchOrders(); }} />
+            ) : orders && orders.length > 0 ? (
+              <div className="space-y-2">{orders.slice(0, 3).map((o: any) => (
+                <div key={o.id} className="flex justify-between gap-3 text-sm">
+                  <span className="text-muted-foreground">{formatDate(o.created_at)} · {o.status}</span>
+                  <span className="shrink-0 text-primary">{formatKES(o.total)}</span>
+                </div>
+              ))}</div>
+            ) : <p className="text-muted-foreground text-sm">No orders yet.</p>}
           </div>
         </div>
       )}
@@ -269,19 +279,55 @@ export default function ProfilePage() {
 
       {tab === "orders" && (
         <div className="bg-card border border-border rounded-lg p-6">
-          {orders && orders.length > 0 ? <div className="space-y-3">{orders.map((o: any) => (
-            <div key={o.id} className="flex justify-between items-center border-b border-border/50 pb-3">
-              <div><p className="text-sm text-foreground font-medium">{o.id.slice(0, 8)}…</p><p className="text-xs text-muted-foreground">{formatDate(o.created_at)}</p></div>
-              <div className="text-right"><p className="text-sm text-primary font-display font-bold">{formatKES(o.total)}</p><span className="text-xs font-display font-bold uppercase tracking-wider text-muted-foreground">{o.status}</span></div>
-            </div>
-          ))}</div> : <p className="text-muted-foreground text-sm">No orders yet.</p>}
+          {ordersLoading && !orders ? (
+            <p className="text-sm text-muted-foreground" role="status">Loading orders…</p>
+          ) : ordersError && !orders ? (
+            <QueryError message="Your orders couldn't be loaded. Your order history has not been deleted." onRetry={() => { void refetchOrders(); }} />
+          ) : orders && orders.length > 0 ? (
+            <div className="space-y-3">{orders.map((o: any) => (
+              <div key={o.id} className="flex flex-col gap-3 border-b border-border/50 pb-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm font-medium text-foreground">{o.external_ref || o.id.slice(0, 8) + "…"}</p>
+                  <p className="text-xs text-muted-foreground">{formatDate(o.created_at)}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {o.payment_method === "mpesa_till"
+                      ? o.payment_reference ? "M-Pesa code submitted · awaiting verification" : "M-Pesa payment not yet submitted"
+                      : o.payment_method === "pesapal" ? "Pesapal checkout" : "Payment method pending"}
+                  </p>
+                </div>
+                <div className="flex items-center justify-between gap-3 sm:justify-end">
+                  <div className="text-right">
+                    <p className="text-sm font-display font-bold text-primary">{formatKES(o.total)}</p>
+                    <span className="text-xs font-display font-bold uppercase tracking-wider text-muted-foreground">{o.status}</span>
+                  </div>
+                  {o.status === "pending" && o.payment_method === "mpesa_till" && !o.payment_reference && (
+                    <Button asChild size="sm" variant="outline" className="border-primary text-primary">
+                      <Link to={`/checkout?order=${o.id}`}>Resume payment</Link>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}</div>
+          ) : <p className="text-muted-foreground text-sm">No orders yet.</p>}
         </div>
       )}
 
       {tab === "wishlist" && (
-        wishlistItems && wishlistItems.length > 0 ?
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{wishlistItems.map((it: any, i: number) => it.products && <ProductCard key={it.id} product={it.products} index={i} />)}</div>
-          : <div className="bg-card border border-border rounded-lg p-6 text-center"><Heart className="h-10 w-10 text-muted-foreground mx-auto mb-3" /><p className="text-muted-foreground text-sm">No saved items.</p></div>
+        wishlistLoading && !wishlistItems ? (
+          <p className="rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground" role="status">Loading saved items…</p>
+        ) : wishlistError && !wishlistItems ? (
+          <div className="rounded-lg border border-border bg-card p-4">
+            <QueryError message="Your saved items couldn't be loaded. Your wishlist has not been deleted." onRetry={() => { void refetchWishlist(); }} />
+          </div>
+        ) : wishlistItems && wishlistItems.length > 0 ? (
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{wishlistItems.map((it: any, i: number) => it.products && <ProductCard key={it.id} product={it.products} index={i} />)}</div>
+        ) : (
+          <div className="rounded-lg border border-border bg-card p-6 text-center">
+            <Heart className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">No saved items.</p>
+            <Button asChild variant="outline" className="mt-4 border-primary text-primary"><Link to="/shop">Find something to save</Link></Button>
+          </div>
+        )
       )}
 
       {tab === "wallet" && isCreator && (

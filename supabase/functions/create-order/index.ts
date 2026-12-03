@@ -30,9 +30,11 @@ Deno.serve(async (req) => {
     const items: { product_id: string; quantity: number; size?: string }[] = Array.isArray(body?.items) ? body.items : [];
     const phone = String(body?.phone ?? "").replace(/\s+/g, "");
     const address = String(body?.shipping_address ?? "").trim().slice(0, 500);
+    const paymentMethod = String(body?.payment_method ?? "pesapal");
     if (items.length === 0 || items.length > 50) return json({ error: "Cart is empty" }, 400);
     if (!PHONE_RE.test(phone)) return json({ error: "Enter a valid Kenyan phone number (07… or +254…)" }, 400);
     if (address.length < 3) return json({ error: "Enter a delivery address" }, 400);
+    if (!["pesapal", "mpesa_till"].includes(paymentMethod)) return json({ error: "Invalid payment method" }, 400);
 
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const ids = [...new Set(items.map((i) => i.product_id))];
@@ -75,6 +77,7 @@ Deno.serve(async (req) => {
     const a = body?.attribution ?? {};
     const { data: order, error: oErr } = await admin.from("orders").insert({
       user_id: user.id, total, shipping_address: address, phone, status: "pending", creator_id,
+      payment_method: paymentMethod,
       attribution: a, traffic_source: a.traffic_source ?? "direct",
       seo_landing_page: a.landing ?? null, search_query: a.search_query ?? null,
     }).select("id,total").single();
