@@ -11,7 +11,7 @@ DECLARE
   it record;
   affected integer;
 BEGIN
-  IF auth.role() <> 'service_role' THEN
+  IF auth.role() IS DISTINCT FROM 'service_role' THEN
     RAISE EXCEPTION 'Only the checkout service may release reserved stock';
   END IF;
 
