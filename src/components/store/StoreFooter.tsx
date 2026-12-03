@@ -6,7 +6,7 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 
 const ecosystemLinks = [
   { name: "91 Stay Woke", url: "https://91staywoke.vercel.app" },
-  { name: "R3C Studios", url: "https://9twanstudios.vercel.app" },
+  { name: "R3C Records", url: "https://r3crecs.lovable.app" },
   { name: "LionByte", url: "https://lionbyte.vercel.app" },
 ];
 
@@ -14,11 +14,9 @@ export function StoreFooter() {
   return (
     <footer className="bg-surface border-t border-border mt-auto">
       <div className="container py-12">
-        {/* Newsletter above footer links */}
         <div className="max-w-lg mx-auto mb-10">
           <NewsletterSignup />
         </div>
-
         <div className="grid grid-cols-1 md:grid-cols-5 gap-8">
           <div>
             <BrandLogo className="h-10 w-auto" />
@@ -52,10 +50,7 @@ export function StoreFooter() {
           </div>
           <div>
             <h4 className="font-display font-bold uppercase tracking-wider text-sm text-foreground mb-4">Connect</h4>
-            <SocialLinks
-              socials={{ instagram: "sipajuice", tiktok: "91fitz", x: "91fitz", whatsapp: "254769254086" }}
-              className="mb-4"
-            />
+            <SocialLinks socials={{ instagram: "sipajuice", tiktok: "91fitz", x: "91fitz", whatsapp: "254769254086" }} className="mb-4" />
             <div className="flex flex-col gap-1.5 text-xs">
               <Link to="/about" className="text-muted-foreground hover:text-primary">About</Link>
               <Link to="/contact" className="text-muted-foreground hover:text-primary">Contact</Link>
@@ -70,9 +65,7 @@ export function StoreFooter() {
         </div>
         <div className="border-t border-border mt-8 pt-8 flex flex-col md:flex-row items-center justify-between gap-3">
           <p className="text-muted-foreground text-xs">© {new Date().getFullYear()} 91 Fitz. All rights reserved. Pan-African streetwear, forged in Nairobi.</p>
-          <Link to="/admin" className="text-muted-foreground/60 hover:text-primary transition-colors text-[10px] font-display uppercase tracking-[0.2em]">
-            Admin
-          </Link>
+          <Link to="/admin" className="text-muted-foreground/60 hover:text-primary transition-colors text-[10px] font-display uppercase tracking-[0.2em]">Admin</Link>
         </div>
       </div>
     </footer>
