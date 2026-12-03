@@ -142,7 +142,7 @@ export function StoryCardGenerator({
           <p className="text-xs text-muted-foreground">Vertical 9:16 artwork · 1080 × 1920 export</p>
         </DialogHeader>
 
-        <div className="mx-auto w-full overflow-hidden rounded-xl bg-muted/30 p-2">
+        <div className="mx-auto w-full min-w-0 overflow-x-auto rounded-xl bg-muted/30 p-2">
           <div
             ref={cardRef}
             className="relative mx-auto h-[576px] w-[324px] overflow-hidden bg-[#080808] text-[#F4F0E6]"
