@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 175" fill="none" role="img" aria-labelledby="title">
-  <title id="title">91FITZ gold and bone horizontal wordmark — The Gilded Streets</title>
+  <title id="title">91FITZ — The Gilded Streets</title>
   <g transform="translate(14 12) scale(.98)">
-    <path d="M17 48V17h34 M129 17h34v31 M17 102v31h34 M129 133h34v-31" stroke="#F4F0E6" stroke-width="11" stroke-linecap="square" fill="none"/>
-    <path d="M28 28h68l26 26v34l-27 27H28V87h55l12-12V62H55v16H28V54l27-26Z M55 53h39v22H55V53Z" fill="#F4F0E6" fill-rule="evenodd"/>
-    <path d="m126 46 25-19h16v90h-27V68l-13 10-17-18 16-14Z" fill="#F4F0E6"/>
-    <path d="m91 70 22 16-22 16V70Z" fill="#DDB653"/>
+    <path d="M17 48V17h34 M129 17h34v31 M17 102v31h34 M129 133h34v-31" stroke="#DDB653" stroke-width="11" stroke-linecap="square" fill="none"/>
+    <path d="M28 28h68l26 26v34l-27 27H28V87h55l12-12V62H55v16H28V54l27-26Z M55 53h39v22H55V53Z" fill="#DDB653" fill-rule="evenodd"/>
+    <path d="m126 46 25-19h16v90h-27V68l-13 10-17-18 16-14Z" fill="#DDB653"/>
+    <path d="m91 70 22 16-22 16V70Z" fill="#F4F0E6"/>
   </g>
   <text x="202" y="101" fill="#F4F0E6" font-family="Arial, Helvetica, sans-serif" font-size="78" font-weight="900" letter-spacing="-5">91FITZ</text>
-  <path d="M204 119h466" stroke="#F4F0E6" stroke-opacity=".45" stroke-width="1.5"/>
+  <path d="M204 119h466" stroke="#DDB653" stroke-opacity=".65" stroke-width="1.5"/>
   <text x="205" y="148" fill="#DDB653" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" letter-spacing="7">THE GILDED STREETS</text>
 </svg>
