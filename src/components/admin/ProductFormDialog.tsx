@@ -28,8 +28,6 @@ import {
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 const BADGES = ["New", "Sale", "Hot", "Limited"];
 
-type ProductFormValues = z.infer<typeof productFormSchema>;
-
 interface Product {
   id: string;
   name: string;
