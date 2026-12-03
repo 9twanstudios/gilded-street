@@ -43,7 +43,7 @@ export default function DropDetailPage() {
   const isLive = !isUpcoming;
   const canonicalUrl = `https://9twanfitz.vercel.app/drops/${drop.slug}`;
   const seoDescription = `${drop.title}: ${drop.description || "Explore a limited 91FITZ streetwear collection."} Shop Nairobi streetwear with M-Pesa checkout and delivery across Kenya.`
-    .replace(/\\s+/g, " ").slice(0, 160);
+    .replace(/\s+/g, " ").slice(0, 160);
   const breadcrumbLd = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
