@@ -68,9 +68,10 @@ interface Props {
   onChange: (url: string) => void;
   folder?: string;
   label?: string;
+  onUploadingChange?: (uploading: boolean) => void;
 }
 
-export function MediaUploader({ value, onChange, folder, label = "Upload image" }: Props) {
+export function MediaUploader({ value, onChange, folder, label = "Upload image", onUploadingChange }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
@@ -78,6 +79,7 @@ export function MediaUploader({ value, onChange, folder, label = "Upload image" 
   const handle = async (file?: File) => {
     if (!file || busy) return;
     setBusy(true);
+    onUploadingChange?.(true);
     try {
       onChange(await uploadImage(file, folder));
       toast.success("Image uploaded");
@@ -85,6 +87,7 @@ export function MediaUploader({ value, onChange, folder, label = "Upload image" 
       toast.error(error instanceof Error ? error.message : "Upload failed. Check your connection and retry.");
     } finally {
       setBusy(false);
+      onUploadingChange?.(false);
     }
   };
 
