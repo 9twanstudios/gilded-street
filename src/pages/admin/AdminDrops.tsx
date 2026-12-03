@@ -63,6 +63,7 @@ export default function AdminDrops() {
   };
 
   const openEdit = (drop: Drop) => {
+    setPendingSavedDropId(null);
     setEditDrop(drop);
     setForm({
       title: drop.title,
@@ -82,17 +83,14 @@ export default function AdminDrops() {
   };
 
   const handleDialogChange = (nextOpen: boolean) => {
-    if (!nextOpen && (coverUploading || saving || pendingSavedDropId)) {
-      const message = coverUploading
-        ? "Wait for the drop cover upload to finish before closing."
-        : saving
-          ? "Wait for the drop save to finish."
-          : "Finish product assignment or retry it before closing this drop.";
-      toast.error(message);
+    if (!nextOpen && (coverUploading || saving)) {
+      toast.error(coverUploading ? "Wait for the drop cover upload to finish before closing." : "Wait for the drop save to finish.");
       return;
     }
     setIsOpen(nextOpen);
-    if (!nextOpen) resetForm();
+    // When assignment failed after the drop row saved, keep the draft ID until
+    // the operator reopens that record from the list, avoiding duplicate creates.
+    if (!nextOpen && !pendingSavedDropId) resetForm();
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
