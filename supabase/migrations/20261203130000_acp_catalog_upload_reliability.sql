@@ -117,10 +117,13 @@ BEGIN
 
   IF cardinality(normalized_ids) > 0 THEN
     UPDATE public.drops d
-       SET product_ids = array_remove(COALESCE(d.product_ids, ARRAY[]::uuid[]), assigned.id)
-      FROM unnest(normalized_ids) AS assigned(id)
+       SET product_ids = ARRAY(
+         SELECT existing.id
+           FROM unnest(COALESCE(d.product_ids, ARRAY[]::uuid[])) AS existing(id)
+          WHERE NOT (existing.id = ANY(normalized_ids))
+       )
      WHERE d.id <> _drop_id
-       AND assigned.id = ANY(COALESCE(d.product_ids, ARRAY[]::uuid[]));
+       AND COALESCE(d.product_ids, ARRAY[]::uuid[]) && normalized_ids;
   END IF;
 
   UPDATE public.drops
