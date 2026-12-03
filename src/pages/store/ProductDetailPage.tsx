@@ -11,6 +11,7 @@ import { RelatedCarousel } from "@/components/store/RelatedCarousel";
 import { WhatsAppButton, buildProductMessage } from "@/components/store/WhatsAppButton";
 import { WishlistButton } from "@/components/store/WishlistButton";
 import { ShareButton } from "@/components/store/ShareButton";
+import { StoryCardGenerator } from "@/components/store/StoryCardGenerator";
 import { ReviewSection } from "@/components/store/ReviewSection";
 import { SizeGuideModal } from "@/components/store/SizeGuideModal";
 import { NotifyMeForm } from "@/components/store/NotifyMeForm";
@@ -60,6 +61,7 @@ export default function ProductDetailPage() {
   const completeTheLook = productDrop
     ? (allProducts?.filter((p) => p.id !== product.id && productDrop.product_ids.includes(p.id)).slice(0, 12) ?? [])
     : [];
+  const productSeoDescription = `Shop ${product.name} at 91FITZ. Nairobi streetwear, M-Pesa checkout and delivery across Kenya.`.slice(0, 160);
 
   const addSelectedItem = (openCart = true) => {
     if (!selectedSize || !product) return false;
@@ -121,9 +123,9 @@ export default function ProductDetailPage() {
     <div className="container py-8">
       <Helmet>
         <title>{product.name} — 91 Fitz Premium Streetwear Kenya</title>
-        <meta name="description" content={product.description || `Shop ${product.name} — premium hoodies Kenya, Nairobi streetwear by 91 Fitz. M-Pesa checkout.`} />
+        <meta name="description" content={productSeoDescription} />
         <meta property="og:title" content={`${product.name} — 91 Fitz`} />
-        <meta property="og:description" content={product.description || `Shop ${product.name} at 91 Fitz. Premium streetwear from Nairobi.`} />
+        <meta property="og:description" content={productSeoDescription} />
         <meta property="og:image" content={product.image} />
         <meta property="og:url" content={`https://9twanfitz.vercel.app/products/${product.slug}`} />
         <link rel="canonical" href={`https://9twanfitz.vercel.app/products/${product.slug}`} />
@@ -155,6 +157,7 @@ export default function ProductDetailPage() {
             <div className="flex items-center gap-3">
               <ShareButton title={`${product.name} — 91 Fitz`} text={`Check out ${product.name} (${formatPrice(product.price)}) on 91 Fitz`} />
               <WishlistButton productId={product.id} size="md" />
+              <StoryCardGenerator title={product.name} image={product.image} price={product.price} tag={productDrop?.title ?? product.category} href={`/products/${product.slug}`} />
             </div>
           </div>
           <h1 className="font-heading text-4xl md:text-5xl text-foreground mt-1 mb-4">{product.name}</h1>

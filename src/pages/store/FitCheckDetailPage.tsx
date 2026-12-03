@@ -14,6 +14,7 @@ import {
 } from "@/hooks/use-fitcheck";
 import { useAuth } from "@/hooks/use-auth";
 import { formatPrice } from "@/lib/format";
+import { StoryCardGenerator } from "@/components/store/StoryCardGenerator";
 
 export default function FitCheckDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -105,9 +106,12 @@ export default function FitCheckDetailPage() {
               </p>
               {creatorName && <p className="mt-1 text-xs text-muted-foreground">{creatorName}</p>}
             </div>
-            <Button type="button" size="icon" variant="outline" aria-label="Share this FitCheck" onClick={share}>
-              <Share2 className="h-4 w-4" />
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" size="icon" variant="outline" aria-label="Share this FitCheck" onClick={share}>
+                <Share2 className="h-4 w-4" />
+              </Button>
+              <StoryCardGenerator title={look.caption ?? look.name} image={look.cover_image} price={products?.[0]?.price} tag="FITCHECK / COMMUNITY LOOK" href={`/fitcheck/${look.id}`} />
+            </div>
           </div>
 
           <h1 className="mt-5 font-heading text-3xl leading-tight text-foreground md:text-4xl">

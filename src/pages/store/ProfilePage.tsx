@@ -21,9 +21,18 @@ import { useQuery } from "@tanstack/react-query";
 import InviteTab from "@/components/store/InviteTab";
 import { useLooks } from "@/hooks/use-fitcheck";
 import { QueryError } from "@/components/QueryError";
-import { Camera, Plus } from "lucide-react";
+import { Camera, Plus, Activity, Gift, Settings as SettingsIcon } from "lucide-react";
 
 type Tab = "looks" | "overview" | "edit" | "orders" | "wishlist" | "wallet" | "referrals" | "qr" | "security";
+type ProfileSection = "activity" | "settings" | "rewards";
+const SECTION_FOR_TAB: Record<Tab, ProfileSection> = {
+  looks: "activity", orders: "activity", wishlist: "activity", wallet: "activity",
+  overview: "settings", edit: "settings", security: "settings",
+  referrals: "rewards", qr: "rewards",
+};
+const FIRST_TAB_FOR_SECTION: Record<ProfileSection, Tab> = {
+  activity: "looks", settings: "overview", rewards: "referrals",
+};
 const ALLOWED_PROFILE_TABS: Tab[] = ["looks", "overview", "edit", "orders", "wishlist", "referrals", "qr", "security", "wallet"];
 
 export default function ProfilePage() {
@@ -39,6 +48,7 @@ export default function ProfilePage() {
     ? requestedTab as Tab
     : "looks";
   const [tab, setTab] = useState<Tab>(initialTab);
+  const [section, setSection] = useState<ProfileSection>(SECTION_FOR_TAB[initialTab]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -46,6 +56,7 @@ export default function ProfilePage() {
     const valid = ALLOWED_PROFILE_TABS.includes(requested as Tab) && (requested !== "wallet" || isCreator);
     const next: Tab = valid ? requested as Tab : "looks";
     setTab((current) => current === next ? current : next);
+    setSection(SECTION_FOR_TAB[next]);
     if (requested && !valid) {
       const nextParams = new URLSearchParams(searchParams);
       nextParams.delete("tab");
@@ -110,16 +121,22 @@ export default function ProfilePage() {
   }
 
   const tabs: { key: Tab; label: string; icon: any }[] = [
-    { key: "looks", label: "My Looks", icon: Camera },
-    { key: "overview", label: "Overview", icon: UserIcon },
-    { key: "edit", label: "Edit", icon: Edit3 },
+    { key: "looks", label: "Looks", icon: Camera },
     { key: "orders", label: "Orders", icon: Package },
     { key: "wishlist", label: "Wishlist", icon: Heart },
     ...(isCreator ? [{ key: "wallet" as Tab, label: "Earnings", icon: Wallet }] : []),
-    { key: "referrals", label: "Referrals", icon: Share2 },
-    { key: "qr", label: "Authenticity", icon: ScanLine },
+    { key: "overview", label: "Profile", icon: UserIcon },
+    { key: "edit", label: "Edit Profile", icon: Edit3 },
     { key: "security", label: "Security", icon: Shield },
+    { key: "referrals", label: "Referrals", icon: Share2 },
+    { key: "qr", label: "QR History", icon: ScanLine },
   ];
+  const tabsBySection: Record<ProfileSection, Tab[]> = {
+    activity: ["looks", "orders", "wishlist", ...(isCreator ? ["wallet" as Tab] : [])],
+    settings: ["overview", "edit", "security"],
+    rewards: ["referrals", "qr"],
+  };
+  const visibleTabs = tabs.filter((item) => tabsBySection[section].includes(item.key));
 
   async function saveEdit() {
     await update.mutateAsync({
@@ -127,6 +144,7 @@ export default function ProfilePage() {
       social: social as any, interests, style_tags: styleTags, avatar_url: avatarUrl, cover_url: coverUrl,
     });
     setTab("overview");
+    setSection("settings");
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("tab", "overview");
     setSearchParams(nextParams, { replace: true });
@@ -180,16 +198,46 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex gap-1 overflow-x-auto border-b border-border mb-6">
-        {tabs.map((t) => (
-          <button key={t.key} onClick={() => {
+      {/* My Fitz's three clear workspaces */}
+      <div className="mb-4 grid grid-cols-3 gap-2">
+        {([
+          { key: "activity", label: "Activity", description: isCreator ? "Looks · Orders · Wishlist · Earnings" : "Looks · Orders · Wishlist", icon: Activity },
+          { key: "settings", label: "Settings", description: "Profile · Security", icon: SettingsIcon },
+          { key: "rewards", label: "Rewards", description: "Referrals · QR", icon: Gift },
+        ] as const).map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => {
+              const nextTab = FIRST_TAB_FOR_SECTION[item.key];
+              setSection(item.key);
+              setTab(nextTab);
+              const nextParams = new URLSearchParams(searchParams);
+              if (nextTab === "looks") nextParams.delete("tab");
+              else nextParams.set("tab", nextTab);
+              setSearchParams(nextParams, { replace: true });
+            }}
+            aria-pressed={section === item.key}
+            className={`rounded-lg border p-3 text-left transition-colors ${section === item.key ? "border-primary bg-primary/10" : "border-border bg-card hover:border-primary/50"}`}
+          >
+            <span className="flex items-center gap-2 font-display text-xs font-bold uppercase tracking-wider text-foreground">
+              <item.icon className={`h-4 w-4 ${section === item.key ? "text-primary" : "text-muted-foreground"}`} />
+              {item.label}
+            </span>
+            <span className="mt-1 block text-[10px] text-muted-foreground">{item.description}</span>
+          </button>
+        ))}
+      </div>
+      <div className="mb-6 flex gap-1 overflow-x-auto border-b border-border">
+        {visibleTabs.map((t) => (
+          <button key={t.key} type="button" onClick={() => {
             setTab(t.key);
+            setSection(SECTION_FOR_TAB[t.key]);
             const nextParams = new URLSearchParams(searchParams);
             if (t.key === "looks") nextParams.delete("tab");
             else nextParams.set("tab", t.key);
             setSearchParams(nextParams, { replace: true });
-          }} className={`flex items-center gap-2 px-4 py-2.5 text-xs font-display font-bold uppercase tracking-wider whitespace-nowrap transition-all border-b-2 ${tab === t.key ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+          }} className={`flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-xs font-display font-bold uppercase tracking-wider transition-all ${tab === t.key ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             <t.icon className="h-4 w-4" /> {t.label}
           </button>
         ))}
