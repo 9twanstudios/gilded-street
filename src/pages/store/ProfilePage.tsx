@@ -201,7 +201,7 @@ export default function ProfilePage() {
       {/* My Fitz's three clear workspaces */}
       <div className="mb-4 grid grid-cols-3 gap-2">
         {([
-          { key: "activity", label: "Activity", description: "Looks · Orders · Wishlist", icon: Activity },
+          { key: "activity", label: "Activity", description: isCreator ? "Looks · Orders · Wishlist · Earnings" : "Looks · Orders · Wishlist", icon: Activity },
           { key: "settings", label: "Settings", description: "Profile · Security", icon: SettingsIcon },
           { key: "rewards", label: "Rewards", description: "Referrals · QR", icon: Gift },
         ] as const).map((item) => (
