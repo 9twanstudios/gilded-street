@@ -1,0 +1,1 @@
+Use an isolated anonymous Supabase client for public review reads so signed-in sessions cannot widen row access.

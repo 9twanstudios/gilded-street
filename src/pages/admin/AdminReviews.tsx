@@ -12,7 +12,7 @@ export default function AdminReviews() {
   const { data, isLoading } = useQuery({
     queryKey: ["admin-reviews"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("reviews").select("*, products(name)").order("created_at", { ascending: false }).limit(200);
+      const { data, error } = await supabase.from("reviews").select("id, product_id, rating, comment, created_at, products(name)").order("created_at", { ascending: false }).limit(200);
       if (error) throw error; return data || [];
     },
   });

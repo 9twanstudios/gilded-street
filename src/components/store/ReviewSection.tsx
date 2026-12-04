@@ -113,7 +113,7 @@ export function ReviewSection({ productId }: { productId: string }) {
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-display font-semibold text-foreground">
-                    {review.profiles?.full_name || "Anonymous"}
+                    Anonymous
                   </span>
                   <StarRating rating={review.rating} />
                 </div>
